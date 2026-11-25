@@ -204,6 +204,7 @@ def summarize(out, unit_list, bandwidths, n_subjects):
     counts.div(counts.sum(axis=1), axis=0).plot.bar(stacked=True, ax=axes[1], colormap="viridis")
     axes[1].set(xlabel="Training sample size", ylabel="Fraction of fits",
                 title="Nested-CV selected bandwidth (mm)")
+    axes[1].legend(title="bandwidth (mm)", bbox_to_anchor=(1.02, 1), loc="upper left")
     fig.savefig(out / "learning_curve.png", dpi=160)
     plt.close(fig)
     return r5

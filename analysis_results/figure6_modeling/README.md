@@ -274,3 +274,40 @@ older controls, each scored once as a test participant.
 - Learning curve: median and 2.5–97.5% quantiles over the 20 repeats.
 - Full training folds: paired participant bootstrap 95% CI (seed 196,
   10,000 draws). This feeds R5.
+
+### Task 5 results (Slurm 370313 array, 305 units; summary rerun for figure layout)
+
+ΔMLL = M01u − M00 (negative favours pooling).
+- n = 37 / 60 / 100: median [2.5%, 97.5%] over 20 repeats.
+- Full training folds (n = 124–125): bootstrap 95% CI.
+
+| n_train | all depths | outer | middle | inner |
+|---|---|---|---|---|
+| 37  | −0.0476 [−0.0516, −0.0441] | −0.0445 [−0.0492, −0.0414] | −0.0474 [−0.0518, −0.0439] | −0.0506 [−0.0544, −0.0470] |
+| 60  | −0.0287 [−0.0298, −0.0279] | −0.0264 [−0.0275, −0.0255] | −0.0286 [−0.0297, −0.0277] | −0.0311 [−0.0323, −0.0303] |
+| 100 | −0.0153 [−0.0156, −0.0151] | −0.0139 [−0.0143, −0.0136] | −0.0150 [−0.0153, −0.0147] | −0.0170 [−0.0172, −0.0168] |
+| full | **−0.0112 [−0.0125, −0.0100]** | −0.0102 [−0.0114, −0.0091] | −0.0109 [−0.0122, −0.0095] | −0.0126 [−0.0140, −0.0113] |
+
+Selected bandwidth (inner 5-fold CV), counted over fold × repeat fits:
+
+| n_train | 0 | 3 | 5 | 8 | ≥ 12 mm |
+|---|---|---|---|---|---|
+| 37 (100 fits) | 0 | 0 | 24 | 76 | 0 |
+| 60 (100) | 0 | 0 | 100 | 0 | 0 |
+| 100 (100) | 0 | 0 | 100 | 0 | 0 |
+| full (5) | 0 | 0 | 5 | 0 | 0 |
+
+**R5: pooling is adopted for the Z layer** (CI entirely below 0 at the largest
+training size). Bandwidth is chosen within each training set by inner
+five-fold CV.
+
+The benefit of pooling shrinks with sample size but remains at n ≈ 125. The
+selected bandwidth falls from mostly 8 mm at n = 37 to 5 mm at n ≥ 60, the
+direction predicted by a bias–variance interpretation. The decrease stops at
+5 mm. At full training, the test-set MLL for 3 mm and 5 mm is equal to four
+decimals (−7.3325), and 3 mm was never selected. On ico4 (node spacing about
+4.2 mm), 3 mm gives the nearest neighbour a weight of only about 0.37, so 5 mm
+is close to the smallest effective pooling. A further decrease cannot be
+resolved on this grid.
+
+Shards: `/mnt/newStor/paros/paros_WORK/xintong/code/cortical_trajectory_analysis/analysis_results/figure6_modeling/outputs/task5/shards/` (305 npz, cluster only).
