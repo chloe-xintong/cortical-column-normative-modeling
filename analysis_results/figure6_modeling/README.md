@@ -188,3 +188,62 @@ mean variation at the gyral scale), not mainly from the uncentred combination.
   for M00, M01, M10, M11, M01u, M01nc, M11nc):
   `/mnt/newStor/paros/paros_WORK/xintong/code/cortical_trajectory_analysis/analysis_results/figure6_modeling/outputs/task4_log_corrected/shards/`
 - Original Task 4 shards: `/mnt/newStor/paros/paros_WORK/xintong/code/cortical_trajectory_analysis/analysis_results/figure6_modeling/outputs/task4_log/shards/`
+
+## Amendment A1 results: M01u (centred, unpooled intercept, no variance correction)
+
+Main model after amendment A1 (PREREGISTRATION.md, 58e1fbc). Sources:
+- `outputs/task4_log_a1/` (Slurm 370274/370275): own nested selection,
+  `--implementation a1`.
+- `outputs/a1_compare/`: cross-run paired bootstrap (seed 196, 10,000 draws;
+  M00 verified identical across runs).
+
+Nested choice: M01u 5 mm in 37/37 folds.
+
+| model | MLL | ±2 coverage | upper / lower | z SD |
+|---|---|---|---|---|
+| M00 | −7.4171 | 94.76% | 2.71% / 2.53% | 1.012 |
+| **M01u** (A1 main) | **−7.4555** | **95.44%** | **2.38% / 2.19%** | 0.976 |
+| M01, no correction | −7.4564 | 95.45% | 2.42% / 2.14% | 0.975 |
+| M01, corrected | −7.4552 | 95.69% | 2.28% / 2.03% | 0.961 |
+| M01u, corrected | −7.4543 | 95.68% | 2.24% / 2.08% | 0.961 |
+
+| contrast (all depths) | ΔMLL [95% CI] |
+|---|---|
+| M01u − M00 | −0.0384 [−0.0421, −0.0347] |
+| M01u − M01 corrected | −0.0003 [−0.0032, +0.0029] |
+| M01u − M01u corrected | −0.0011 [−0.0024, +0.0003] |
+| M01u − M01 no correction | +0.0009 [−0.0019, +0.0037] |
+
+By band, M01u − M01 (no correction) is −0.0013 (outer), −0.0001 (middle) and
+**+0.0041 [+0.0021, +0.0061] (inner)**. In the inner band, smoothing the
+intercept gives slightly better predictions; this is the price of removing the
+intercept-smoothing bias. Per-band M01u − M00 is −0.036 / −0.039 / −0.041
+(outer / middle / inner).
+
+Shards: `/mnt/newStor/paros/paros_WORK/xintong/code/cortical_trajectory_analysis/analysis_results/figure6_modeling/outputs/task4_log_a1/shards/` (cluster only).
+
+### Slope-smoothing bias check (`slope_bias.py`, Slurm 370312; report only)
+
+For each node × depth band: the across-participant correlation of the band-mean
+LOO z with thickness (shift-invariant, so equal to using thickness − x̄ᵢ), and
+the mean z difference by sex. M00 values are about 0 by construction. The
+noise reference permutes participants independently per node (seed 196);
+analytically, SD(r) is about 1/√36 = 0.167.
+
+| band | M01u SD r_thick | noise SD | var ratio | \|r\| > 2/√37: M01u / noise | M01u SD sex diff | noise SD | var ratio |
+|---|---|---|---|---|---|---|---|
+| outer  | 0.148 | 0.167 | 0.78 | 2.5% / 4.4% | 0.262 | 0.314 | 0.70 |
+| middle | 0.153 | 0.168 | 0.83 | 3.2% / 4.8% | 0.273 | 0.327 | 0.69 |
+| inner  | 0.157 | 0.169 | 0.87 | 3.6% / 4.7% | 0.269 | 0.322 | 0.70 |
+
+The M01u spread lies below the noise reference. Pooled slopes still contain
+the node's own estimate, which partly orthogonalises z to the local
+covariates, so the permutation reference is an upper bound, not an exact
+null. No excess appears, and stratum means are small relative to the
+spread:
+- r_thick: |mean| ≤ 0.026 in curvature quartiles and mask rings.
+- sex difference: at most +0.04 (most-positive curvature quartile) and +0.06
+  (ring 2), against a node SD of about 0.27.
+
+The maps show unstructured, salt-and-pepper variation, with no central
+sulcus stripes.

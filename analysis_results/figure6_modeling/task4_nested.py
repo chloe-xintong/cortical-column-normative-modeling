@@ -24,6 +24,13 @@ EXTRA = ("M01u", "M01nc", "M11nc")
 IMPLEMENTATIONS = {
     "corrected": {"centered": True, "variance_correction": "digamma"},
     "legacy": {"centered": False, "variance_correction": "none"},
+    # Amendment A1 main implementation: centred, no log-variance correction.
+    "a1": {"centered": True, "variance_correction": "none"},
+}
+OUTPUTS = {  # (smoke, full); legacy full run is frozen in task4_log
+    "corrected": ("task4_nested_corrected_smoke", "task4_log_corrected"),
+    "legacy": ("task4_nested_legacy_smoke", None),
+    "a1": ("task4_nested_a1_smoke", "task4_log_a1"),
 }
 
 
@@ -72,6 +79,12 @@ def evaluate(fit, y, x):
         nll = -t.logpdf(statistic, df) + np.log(s) + transformed
         z = base.predictive_z(statistic, df)
     return nll[0], z[0]
+
+
+def extra_models(implementation):
+    if implementation == "corrected":
+        return EXTRA
+    return ("M01u",) if IMPLEMENTATIONS[implementation]["centered"] else ()
 
 
 def fit_models(y, x, basis, implementation):
@@ -129,12 +142,13 @@ def run_fold(outer, y, x, basis, weights, grid, inner_ids, implementation="legac
     all_loss, all_z = fit_grid(y[train], x[train], basis, weights, grid,
                                y[outer:outer+1], x[outer:outer+1], implementation, models)
     indices = [(0, 0), (0, chosen[0]), (1, 0), (1, chosen[1])]
-    if implementation == "corrected":
+    extra_loss, extra_z = [], []
+    if IMPLEMENTATIONS[implementation]["centered"]:
         unpooled = [j for j, option in enumerate(grid) if not option[1]]
         chosen_u = unpooled[int(choose_bandwidth(inner_scores[:, :1, unpooled])[0])]
         indices.append((0, chosen_u))
         chosen = np.r_[chosen, chosen_u]
-        extra_loss, extra_z = [], []
+    if implementation == "corrected":
         for k in (0, 1):
             fit = pooled_fit(models[k], weights, grid[chosen[k]], implementation, "none")
             pointwise, scored = evaluate(fit, y[outer:outer+1], x[outer:outer+1])
@@ -142,7 +156,7 @@ def run_fold(outer, y, x, basis, weights, grid, inner_ids, implementation="legac
             extra_z.append(scored)
     loss = np.stack([all_loss[a, b] for a, b in indices])
     z = np.stack([all_z[a, b] for a, b in indices])
-    if implementation == "corrected":
+    if extra_loss:
         loss = np.concatenate([loss, extra_loss])
         z = np.concatenate([z, extra_z])
     common = np.isfinite(loss).all(axis=0) & np.isfinite(z).all(axis=0)
@@ -156,7 +170,7 @@ def run_fold(outer, y, x, basis, weights, grid, inner_ids, implementation="legac
 
 
 def summarize(out, ids, grid, implementation="legacy"):
-    models = MODELS + (EXTRA if implementation == "corrected" else ())
+    models = MODELS + extra_models(implementation)
     from collections import defaultdict
 
     totals = defaultdict(lambda: np.zeros(8))
@@ -189,8 +203,10 @@ def summarize(out, ids, grid, implementation="legacy"):
     draw = np.random.default_rng(196).integers(len(ids), size=(10000, len(ids)))
     deltas = []
     contrasts = [("M01", "M00"), ("M10", "M00"), ("M11", "M00"), ("M11", "M01")]
+    if "M01u" in models:
+        contrasts += [("M01u", "M00"), ("M01", "M01u")]
     if implementation == "corrected":
-        contrasts += [("M01u", "M00"), ("M01", "M01u"), ("M01", "M01nc"), ("M11", "M11nc")]
+        contrasts += [("M01", "M01nc"), ("M11", "M11nc")]
     for left, right in contrasts:
         diff = (mll[left] - mll[right]).to_numpy()
         low, high = np.quantile(diff[draw].mean(axis=1), [.025, .975])
@@ -206,17 +222,16 @@ def main():
     parser.add_argument("--summarize", action="store_true")
     parser.add_argument("--implementation", choices=tuple(IMPLEMENTATIONS), default="corrected",
                         help="corrected: centred intercepts and digamma log-variance correction; "
+                             "a1: centred, no variance correction (amendment A1 main); "
                              "legacy: original Task 4 code path")
     args = parser.parse_args()
     started = time.time()
     smoke = args.mode == "smoke"
     corrected = args.implementation == "corrected"
-    if smoke:
-        out = ROOT / ("task4_nested_corrected_smoke" if corrected else "task4_nested_legacy_smoke")
-    elif corrected:
-        out = ROOT / "task4_log_corrected"
-    else:
+    smoke_dir, full_dir = OUTPUTS[args.implementation]
+    if not smoke and full_dir is None:
         parser.error("The legacy full run is frozen in outputs/task4_log")
+    out = ROOT / (smoke_dir if smoke else full_dir)
     ids, nodes, y, x, graph, basis, paths, _ = inputs(smoke)
     grid = GRID if not smoke else [GRID[0], (8., False), (8., True)]
     (out / "shards").mkdir(parents=True, exist_ok=True)
@@ -242,7 +257,10 @@ def main():
            "local means, unpooled intercept = local mean, log-variance digamma correction. Grid and "
            "rules unchanged from the original run in task4_log. M01u: nested choice restricted to "
            "unpooled-intercept options (R6 sensitivity). M01nc/M11nc: chosen bandwidth without the "
-           "variance correction.\n\n" if corrected else "Legacy implementation.\n\n") +
+           "variance correction.\n\n" if corrected else
+           "Amendment A1 implementation: centred per node, no log-variance correction. M01u (main "
+           "model) is the nested choice restricted to unpooled-intercept options.\n\n"
+           if args.implementation == "a1" else "Legacy implementation.\n\n") +
         "The four Figure 3 basis vectors were fixed before fitting. Bandwidth and intercept smoothing "
         "are selected independently for M01 and M11 by inner LOO with matched support. "
         "The bandwidth curve is descriptive and nonnested.\n", encoding="utf-8")
