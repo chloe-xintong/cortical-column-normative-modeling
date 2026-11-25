@@ -26,6 +26,11 @@ design constraint. The M00 and M01 thickness ablation is descriptive and
 does not enter R3 or R4. In the ablated M01, bandwidth is independently
 selected inside each outer training fold.
 
+At Stop 2, the preregistered rules recommend M01. M01 improves MLL over M00
+and its two-sided coverage is closer to the 95.45% target (R3). With
+pooling selected, M11 is compared with M01 and does not meet the
+noninferiority margin (R4). This recommendation is pending confirmation.
+
 ## Follow-up after R1
 
 If D is confirmed, repeat the delta consistency analysis with log-scale
