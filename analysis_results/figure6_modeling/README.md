@@ -97,3 +97,94 @@ along the pre/postcentral gyri. Nodes one ring from the mask edge have
 z̄ = +0.08 to +0.10, and ring-2 nodes −0.02 to −0.06. Regional means are
 largest in medial orbitofrontal (−0.094; 9.2% of nodes |z̄| > 0.5),
 lateral orbitofrontal, entorhinal and frontal pole (+0.107).
+
+## Correction of the pooling code and Task 4 rerun (2026-11-25)
+
+This is a **correction of a code defect, not a change of plan**. Grid, rules,
+seeds and folds are unchanged. The original output remains in
+`outputs/task4_log/`; the corrected run is `outputs/task4_log_corrected/`
+(Slurm 370233/370234).
+
+Corrected implementation (`task4.py`, `centered=True`, `variance_correction="digamma"`):
+- Covariates are centred at each node on the mean of that node's training rows,
+  before fitting and pooling. The intercept is then the local mean ȳᵢ.
+  - Unpooled intercept: prediction = ȳᵢ + (x₀ − x̄ᵢ)ᵀβ̃ᵢ.
+  - Pooled intercept: prediction = Σⱼ wᵢⱼ ȳⱼ / Σⱼ wᵢⱼ + (x₀ − x̄ᵢ)ᵀβ̃ᵢ. These are
+    kernel weights only, with no precision weighting.
+  - Slopes are pooled as before, with kernel × 1/SE² weights.
+- Log-variance pooling subtracts ψ(ν/2) − log(ν/2) from each log s² before
+  averaging. This is the full-pooling limit, i.e. multiplying by
+  exp(log(ν/2) − ψ(ν/2)). Nearby nodes share the same participants, so their
+  s² are correlated and this factor tends to over-correct. The uncorrected
+  estimator is kept as a control (M01nc, M11nc: same chosen bandwidth, no
+  correction).
+- M01u is the R6 sensitivity model: a centred, unpooled intercept with pooled
+  slopes and variance. Its bandwidth is chosen by the same inner LOO,
+  restricted to unpooled-intercept options.
+- Tests: centred and uncentred unpooled fits predict identically. At b = 0,
+  both intercept options equal M00 (through `pool_fit` and an identity kernel).
+  With b > 0 and an unpooled intercept, the prediction at x̄ᵢ equals ȳᵢ. The
+  pooled intercept equals the kernel mean of the local means. The correction
+  factor is checked directly. The legacy path reproduces the original smoke
+  shard bit for bit.
+
+| | original | corrected |
+|---|---|---|
+| MLL M00 / M01 / M10 / M11 | −7.4171 / −7.4560 / −7.3842 / −7.4114 | −7.4171 / −7.4552 / −7.3842 / −7.4095 |
+| M01 − M00 | −0.0389 [−0.0442, −0.0338] | −0.0381 [−0.0442, −0.0324] |
+| M11 − M01 | +0.0445 [+0.0381, +0.0506] | +0.0457 [+0.0393, +0.0518] |
+| ±2 coverage M00 / M01 | 94.76% / 95.39% | 94.76% / 95.69% |
+| M01 upper / lower tail | 2.47% / 2.14% | 2.28% / 2.03% |
+| M01 nested choice | 5 mm, intercept pooled, 37/37 | 5 mm, intercept pooled, 37/37 |
+| R3 / R4 | pool / no PCA | pool / no PCA (unchanged) |
+
+R3 check, corrected run: |95.69 − 95.45| = 0.24 points, which is no worse than
+M00's |94.76 − 95.45| = 0.69 points.
+
+Additional corrected-run contrasts:
+- M01u − M00 = −0.0372 [−0.0421, −0.0327].
+- M01 − M01u = −0.0009 [−0.0036, +0.0019].
+- M01 − M01nc = +0.0012 [−0.0003, +0.0025]. M01nc ±2 coverage is 95.45%; z SD is
+  0.975 for M01nc and 0.961 for M01.
+- In the corrected nonnested curve, the unpooled intercept no longer
+  deteriorates with bandwidth (−7.4543 at 5 mm, versus −7.4552 pooled).
+
+## R6 recheck with a sampling-noise reference (`smoothing_bias_v2/`)
+
+By construction, M00 gives a node-level LOO mean z of about 0: OLS residuals
+sum to zero, so z̄ captures only leverage and scale weighting. The
+preregistered contrast Var(z̄_M01) − Var(z̄_M00) therefore compares M01 against
+zero, not against noise. Even with no systematic bias, a pooled intercept
+leaves each node's own sampling error ȳᵢ − μᵢ in z̄. That noise has variance
+about 1/37 = 0.027 at a single depth, far above the 0.25/37 = 0.0068
+threshold, so the variance arm of R6 fires on pure noise. The same applies to
+M01u, whose z̄ is also about 0 by construction. This check cannot detect bias
+in a model with an unpooled intercept. The preregistered text is unchanged,
+and R6 had already triggered under the original rule.
+
+Noise reference = mean over nodes of Var_participants(band-mean z) / n.
+Expected |z̄| > 0.5 fraction = 2Φ(−0.5/√reference).
+
+| band | M01 original: Var z̄ / noise / excess | corrected M01: Var z̄ / noise / excess (ratio) | corrected \|z̄\|>0.5: observed / noise-expected |
+|---|---|---|---|
+| outer  | 0.0376 / 0.0233 / 0.0144 | 0.0340 / 0.0226 / 0.0114 (1.50) | 1.15% / 0.09% |
+| middle | 0.0379 / 0.0239 / 0.0140 | 0.0350 / 0.0232 / 0.0118 (1.51) | 1.69% / 0.10% |
+| inner  | 0.0274 / 0.0244 / 0.0030 | 0.0255 / 0.0238 / 0.0017 (1.07) | 0.83% / 0.12% |
+| all    | 0.0275 / 0.0175 / 0.0100 | 0.0251 / 0.0170 / 0.0081 (1.47) | 0.81% / 0.01% |
+
+Centring reduced the excess only slightly. The corrected M01 retains the
+folding pattern:
+- Middle band: z̄ = −0.051 in the most-negative and +0.039 in the
+  most-positive curvature quartile.
+- Mask edge: ring 1 = +0.09 to +0.10, ring 2 = −0.02 to −0.05.
+- The map still shows stripes along the central sulcus.
+
+The residual bias therefore comes from smoothing the intercept (true local
+mean variation at the gyral scale), not mainly from the uncentred combination.
+
+### Large arrays kept on the cluster only (not in git)
+
+- Corrected Task 4 nested-LOO shards (37 × ~9.9 MB npz; pointwise loss and z
+  for M00, M01, M10, M11, M01u, M01nc, M11nc):
+  `/mnt/newStor/paros/paros_WORK/xintong/code/cortical_trajectory_analysis/analysis_results/figure6_modeling/outputs/task4_log_corrected/shards/`
+- Original Task 4 shards: `/mnt/newStor/paros/paros_WORK/xintong/code/cortical_trajectory_analysis/analysis_results/figure6_modeling/outputs/task4_log/shards/`

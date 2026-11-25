@@ -17,6 +17,14 @@ ROOT = base.REPO / "analysis_results/figure6_modeling/outputs"
 GRID = [(0., False)] + [(float(b), intercept) for b in (3, 5, 8, 12, 16, 24)
                        for intercept in (False, True)]
 MODELS = ("M00", "M01", "M10", "M11")
+# Corrected implementation only: M01u is the R6 sensitivity model (nested choice
+# restricted to unpooled-intercept options); *nc reuse the chosen bandwidth
+# without the log-variance correction.
+EXTRA = ("M01u", "M01nc", "M11nc")
+IMPLEMENTATIONS = {
+    "corrected": {"centered": True, "variance_correction": "digamma"},
+    "legacy": {"centered": False, "variance_correction": "none"},
+}
 
 
 def inputs(smoke):
@@ -66,13 +74,28 @@ def evaluate(fit, y, x):
     return nll[0], z[0]
 
 
-def fit_grid(y, x, basis, weights, grid, prediction_y, prediction_x):
-    models = (task4.fit_profiles(y, x, "log"), task4.fit_profiles(y, x, "log", basis))
+def fit_models(y, x, basis, implementation):
+    centered = IMPLEMENTATIONS[implementation]["centered"]
+    return (task4.fit_profiles(y, x, "log", centered=centered),
+            task4.fit_profiles(y, x, "log", basis, centered=centered))
+
+
+def pooled_fit(fit, weights, option, implementation, correction=None):
+    bandwidth, intercept = option
+    if bandwidth == 0:
+        return fit
+    correction = correction or IMPLEMENTATIONS[implementation]["variance_correction"]
+    return task4.pool_with_weights(fit, weights[bandwidth], intercept, correction)
+
+
+def fit_grid(y, x, basis, weights, grid, prediction_y, prediction_x, implementation="legacy",
+             models=None):
+    models = models or fit_models(y, x, basis, implementation)
     losses, scores = [], []
     for fit in models:
         loss, z = [], []
-        for bandwidth, intercept in grid:
-            pooled = fit if bandwidth == 0 else task4.pool_with_weights(fit, weights[bandwidth], intercept)
+        for option in grid:
+            pooled = pooled_fit(fit, weights, option, implementation)
             pointwise, scored = evaluate(pooled, prediction_y, prediction_x)
             loss.append(pointwise)
             z.append(scored)
@@ -88,23 +111,40 @@ def choose_bandwidth(inner):
     return np.argmin(scores, axis=1)
 
 
-def run_fold(outer, y, x, basis, weights, grid, inner_ids):
+def run_fold(outer, y, x, basis, weights, grid, inner_ids, implementation="legacy"):
     n = len(y)
     train = np.arange(n) != outer
     inner_scores = []
     for i in inner_ids:
         keep = train & (np.arange(n) != i)
-        loss, _ = fit_grid(y[keep], x[keep], basis, weights, grid, y[i:i+1], x[i:i+1])
+        loss, _ = fit_grid(y[keep], x[keep], basis, weights, grid, y[i:i+1], x[i:i+1],
+                           implementation)
         valid = np.isfinite(loss).all(axis=(0, 1))
         if not valid.any():
             raise RuntimeError(f"No common inner support for held-out participant {i}")
         inner_scores.append(loss[:, :, valid].mean(axis=-1))
-    chosen = choose_bandwidth(np.array(inner_scores))
+    inner_scores = np.array(inner_scores)
+    chosen = choose_bandwidth(inner_scores)
+    models = fit_models(y[train], x[train], basis, implementation)
     all_loss, all_z = fit_grid(y[train], x[train], basis, weights, grid,
-                               y[outer:outer+1], x[outer:outer+1])
+                               y[outer:outer+1], x[outer:outer+1], implementation, models)
     indices = [(0, 0), (0, chosen[0]), (1, 0), (1, chosen[1])]
+    if implementation == "corrected":
+        unpooled = [j for j, option in enumerate(grid) if not option[1]]
+        chosen_u = unpooled[int(choose_bandwidth(inner_scores[:, :1, unpooled])[0])]
+        indices.append((0, chosen_u))
+        chosen = np.r_[chosen, chosen_u]
+        extra_loss, extra_z = [], []
+        for k in (0, 1):
+            fit = pooled_fit(models[k], weights, grid[chosen[k]], implementation, "none")
+            pointwise, scored = evaluate(fit, y[outer:outer+1], x[outer:outer+1])
+            extra_loss.append(pointwise)
+            extra_z.append(scored)
     loss = np.stack([all_loss[a, b] for a, b in indices])
     z = np.stack([all_z[a, b] for a, b in indices])
+    if implementation == "corrected":
+        loss = np.concatenate([loss, extra_loss])
+        z = np.concatenate([z, extra_z])
     common = np.isfinite(loss).all(axis=0) & np.isfinite(z).all(axis=0)
     if not common.any():
         raise RuntimeError("No common outer support")
@@ -115,7 +155,8 @@ def run_fold(outer, y, x, basis, weights, grid, inner_ids):
     return np.where(common, loss, np.nan), np.where(common, z, np.nan), chosen, curve
 
 
-def summarize(out, ids, grid):
+def summarize(out, ids, grid, implementation="legacy"):
+    models = MODELS + (EXTRA if implementation == "corrected" else ())
     from collections import defaultdict
 
     totals = defaultdict(lambda: np.zeros(8))
@@ -126,13 +167,15 @@ def summarize(out, ids, grid):
             if data["subject"].item() != subject:
                 raise ValueError("Outer fold identity changed")
             loss, z, choice, curve = (data[k] for k in ("loss", "z", "choice", "curve"))
-        for j, model in enumerate(MODELS):
+        for j, model in enumerate(models):
             for band, depths in bands.items():
                 prediction = loss[j][:, list(depths)]
                 participant.append((subject, model, band, np.nanmean(prediction)))
                 accumulate(totals, (model, "CN", band, "predictive"), z[j][:, list(depths)])
-        for k, model in enumerate(("M01", "M11")):
+        for k, model in enumerate(("M01", "M11", "M01u")[:len(choice)]):
             bandwidth.append((subject, model, *grid[choice[k]]))
+            if k == 2:
+                continue
             curves.extend((subject, model, *option, curve[k, j]) for j, option in enumerate(grid))
     frame = pd.DataFrame(participant, columns=["subject_id", "model", "band", "mll"])
     frame.to_csv(out / "participant_mll.csv", index=False)
@@ -145,7 +188,10 @@ def summarize(out, ids, grid):
     mll.mean().rename("mll").to_csv(out / "model_mll.csv")
     draw = np.random.default_rng(196).integers(len(ids), size=(10000, len(ids)))
     deltas = []
-    for left, right in (("M01", "M00"), ("M10", "M00"), ("M11", "M00"), ("M11", "M01")):
+    contrasts = [("M01", "M00"), ("M10", "M00"), ("M11", "M00"), ("M11", "M01")]
+    if implementation == "corrected":
+        contrasts += [("M01u", "M00"), ("M01", "M01u"), ("M01", "M01nc"), ("M11", "M11nc")]
+    for left, right in contrasts:
         diff = (mll[left] - mll[right]).to_numpy()
         low, high = np.quantile(diff[draw].mean(axis=1), [.025, .975])
         deltas.append((f"{left}-{right}", diff.mean(), low, high))
@@ -158,10 +204,19 @@ def main():
     parser.add_argument("--mode", choices=("smoke", "full"), default="smoke")
     parser.add_argument("--fold", type=int)
     parser.add_argument("--summarize", action="store_true")
+    parser.add_argument("--implementation", choices=tuple(IMPLEMENTATIONS), default="corrected",
+                        help="corrected: centred intercepts and digamma log-variance correction; "
+                             "legacy: original Task 4 code path")
     args = parser.parse_args()
     started = time.time()
     smoke = args.mode == "smoke"
-    out = ROOT / ("task4_nested_smoke" if smoke else "task4_log")
+    corrected = args.implementation == "corrected"
+    if smoke:
+        out = ROOT / ("task4_nested_corrected_smoke" if corrected else "task4_nested_legacy_smoke")
+    elif corrected:
+        out = ROOT / "task4_log_corrected"
+    else:
+        parser.error("The legacy full run is frozen in outputs/task4_log")
     ids, nodes, y, x, graph, basis, paths, _ = inputs(smoke)
     grid = GRID if not smoke else [GRID[0], (8., False), (8., True)]
     (out / "shards").mkdir(parents=True, exist_ok=True)
@@ -172,17 +227,22 @@ def main():
         inner = np.flatnonzero(np.arange(len(ids)) != outer)
         weights = {b: task4.kernel_weights(graph, b, nodes)[:, nodes]
                    for b in sorted({b for b, _ in grid if b > 0})}
-        arrays = run_fold(outer, y, x, basis, weights, grid, inner[:2] if smoke else inner)
+        arrays = run_fold(outer, y, x, basis, weights, grid, inner[:2] if smoke else inner,
+                          args.implementation)
         temporary = out / "shards" / f"{outer:02d}.tmp.npz"
         np.savez_compressed(temporary, loss=arrays[0], z=arrays[1], choice=arrays[2],
                             curve=arrays[3], subject=ids[outer])
         temporary.replace(out / "shards" / f"{outer:02d}.npz")
         if not smoke:
             return
-    summarize(out, ids[:1] if smoke else ids, grid)
+    summarize(out, ids[:1] if smoke else ids, grid, args.implementation)
     (out / "README.md").write_text(
         "# Task 4 log-scale nested LOO\n\n"
-        "Embargoed until formal R1. If R1 selects B, discard this run for model selection.\n\n"
+        + ("Corrected implementation: covariates centred per node, pooled intercept = kernel mean of "
+           "local means, unpooled intercept = local mean, log-variance digamma correction. Grid and "
+           "rules unchanged from the original run in task4_log. M01u: nested choice restricted to "
+           "unpooled-intercept options (R6 sensitivity). M01nc/M11nc: chosen bandwidth without the "
+           "variance correction.\n\n" if corrected else "Legacy implementation.\n\n") +
         "The four Figure 3 basis vectors were fixed before fitting. Bandwidth and intercept smoothing "
         "are selected independently for M01 and M11 by inner LOO with matched support. "
         "The bandwidth curve is descriptive and nonnested.\n", encoding="utf-8")
@@ -190,6 +250,7 @@ def main():
         "git_hash": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
         "inputs": [{"path": str(p), "sha256": base.sha256(p)} for p in dict.fromkeys(paths)],
         "parameters": {"mode": args.mode, "scale": "log", "grid": grid,
+                       "implementation": args.implementation, **IMPLEMENTATIONS[args.implementation],
                        "seed": 196, "bootstrap_n": 10000, "nodes": len(nodes)},
         "environment": task4.platform.python_version(),
         "started_utc_epoch": started, "elapsed_seconds": time.time() - started,

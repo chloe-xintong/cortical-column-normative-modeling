@@ -15,7 +15,7 @@ import pandas as pd
 import scipy
 from scipy.sparse import csr_matrix, eye
 from scipy.sparse.csgraph import dijkstra
-from scipy.special import polygamma
+from scipy.special import digamma, polygamma
 from scipy.stats import chi2, norm, t
 
 from analysis_results.figure6_new import run_young_reference as base, warped_delta
@@ -30,6 +30,10 @@ class LocalFit:
     scale: str
     basis: np.ndarray | None = None
     remainder_variance: np.ndarray | None = None
+    # Covariate centre per node and fitted component (column 0 is zero). When
+    # set, beta[..., 0] is the training mean of the response and gram_inverse
+    # refers to the centred design.
+    center: np.ndarray | None = None
 
 
 def edge_graph(edges, coordinates, hemispheres):
@@ -120,8 +124,13 @@ def project_profiles(profiles, basis):
     return scores, profiles - scores @ basis.T
 
 
-def fit_profiles(md, design, scale="raw", basis=None, min_n=10):
-    """Fit local OLS from participant x node x depth MD and aligned covariates."""
+def fit_profiles(md, design, scale="raw", basis=None, min_n=10, centered=False):
+    """Fit local OLS from participant x node x depth MD and aligned covariates.
+
+    With centered=True, covariates other than the intercept are centred on the
+    mean of the training rows used at each node and component, so the
+    intercept equals the local response mean. Predictions are unchanged.
+    """
     y = transform_profiles(md, scale)
     x = np.asarray(design, dtype=float)
     if y.ndim != 3 or x.ndim != 3 or x.shape[:2] != y.shape[:2]:
@@ -139,6 +148,7 @@ def fit_profiles(md, design, scale="raw", basis=None, min_n=10):
     variance = np.full((nodes, features), np.nan)
     gram_inverse = np.full((nodes, features, p, p), np.nan)
     df = np.full((nodes, features), np.nan)
+    center = np.zeros((nodes, features, p)) if centered else None
     for node in range(nodes):
         xn = x[:, node]
         valid_x = np.isfinite(xn).all(axis=1)
@@ -149,6 +159,9 @@ def fit_profiles(md, design, scale="raw", basis=None, min_n=10):
             xx, yy = xn[valid], y[valid, node, j]
             if np.linalg.matrix_rank(xx) != p:
                 continue
+            if centered:
+                center[node, j, 1:] = xx[:, 1:].mean(axis=0)
+                xx = xx - center[node, j]
             inverse = np.linalg.pinv(xx)
             coefficients = inverse @ yy
             res = yy - xx @ coefficients
@@ -164,7 +177,7 @@ def fit_profiles(md, design, scale="raw", basis=None, min_n=10):
                     rem = remainder[valid, node]
                     rem_resid = rem - xx @ (inverse @ rem)
                     residual_variance[node] = np.square(rem_resid).sum(axis=0) / residual_df
-    return LocalFit(beta, variance, gram_inverse, df, scale, basis, residual_variance)
+    return LocalFit(beta, variance, gram_inverse, df, scale, basis, residual_variance, center)
 
 
 def precision_weighted(weights, values, precision):
@@ -178,31 +191,55 @@ def precision_weighted(weights, values, precision):
                      where=denominator > 0).reshape(shape)
 
 
-def pool_fit(fit, graph, bandwidth, pool_intercept=False):
+VARIANCE_CORRECTIONS = ("digamma", "none")
+
+
+def log_variance_bias(df):
+    """E[log s^2] - log sigma^2 for Gaussian residual variance with df degrees of freedom."""
+    return digamma(df / 2) - np.log(df / 2)
+
+
+def pool_fit(fit, graph, bandwidth, pool_intercept=False, variance_correction="digamma"):
     """Kernel-weight local slopes and log variances, preserving unfit locations."""
     if bandwidth == 0:
         return fit
-    return pool_with_weights(fit, kernel_weights(graph, bandwidth), pool_intercept)
+    return pool_with_weights(fit, kernel_weights(graph, bandwidth), pool_intercept,
+                             variance_correction)
 
 
-def pool_with_weights(fit, weights, pool_intercept=False):
-    """Pool on kernel rows restricted to fitted nodes, without rerouting paths."""
+def pool_with_weights(fit, weights, pool_intercept=False, variance_correction="digamma"):
+    """Pool on kernel rows restricted to fitted nodes, without rerouting paths.
+
+    Centred fits: an unpooled intercept is the local mean; a pooled intercept is
+    the kernel-weighted (not precision-weighted) mean of neighbouring local
+    means. Uncentred fits keep the original behaviour (local intercept, or
+    precision-weighted pooling of the thickness-zero intercept).
+    variance_correction="digamma" removes the log s^2 bias before exponentiating
+    (the full-pooling limit); "none" is the original estimator.
+    """
+    if variance_correction not in VARIANCE_CORRECTIONS:
+        raise ValueError(f"variance_correction must be one of {VARIANCE_CORRECTIONS}")
     n = len(fit.beta)
     if weights.shape != (n, n):
         raise ValueError("Kernel does not align with fitted nodes")
-    start = 0 if pool_intercept else 1
+    centered = fit.center is not None
+    start = 0 if pool_intercept and not centered else 1
     beta = fit.beta.copy()
     se2 = fit.variance[..., None] * np.diagonal(fit.gram_inverse, axis1=-2, axis2=-1)
+    bias = log_variance_bias(fit.df) if variance_correction == "digamma" else np.zeros_like(fit.df)
     with np.errstate(divide="ignore", invalid="ignore"):
         beta[..., start:] = precision_weighted(
             weights, fit.beta[..., start:], 1 / se2[..., start:]
         )
+        if pool_intercept and centered:
+            means = fit.beta[..., 0]
+            beta[..., 0] = precision_weighted(weights, means, np.isfinite(means).astype(float))
         # Under Gaussian OLS, var(log s^2) is trigamma(df / 2).
         precision = 1 / polygamma(1, fit.df / 2)
-        variance = np.exp(precision_weighted(weights, np.log(fit.variance), precision))
+        variance = np.exp(precision_weighted(weights, np.log(fit.variance) - bias, precision))
         rem = fit.remainder_variance
         if rem is not None and fit.basis.shape[1] < fit.basis.shape[0]:
-            rem = np.exp(precision_weighted(weights, np.log(rem), np.broadcast_to(
+            rem = np.exp(precision_weighted(weights, np.log(rem) - bias[:, :1], np.broadcast_to(
                 precision[:, :1], rem.shape
             )))
             rem = np.where(fit.remainder_variance == 0, 0, rem)
@@ -212,11 +249,19 @@ def pool_with_weights(fit, weights, pool_intercept=False):
     return replace(fit, beta=beta, variance=variance, remainder_variance=rem)
 
 
+def component_design(fit, design):
+    """Participant x node x component design in the fit's (possibly centred) coordinates."""
+    x = np.asarray(design, dtype=float)
+    if fit.center is None:
+        return x[:, :, None, :]
+    return x[:, :, None, :] - fit.center[None]
+
+
 def predict_depths(fit, design):
     """Return fitted-scale location, predictive t scale squared, and local df."""
-    x = np.asarray(design, dtype=float)
-    location = np.einsum("snp,nkp->snk", x, fit.beta)
-    leverage = np.einsum("snp,nkpq,snq->snk", x, fit.gram_inverse, x)
+    x = component_design(fit, design)
+    location = np.einsum("snkp,nkp->snk", x, fit.beta)
+    leverage = np.einsum("snkp,nkpq,snkq->snk", x, fit.gram_inverse, x)
     scale2 = fit.variance[None] * (1 + leverage)
     if fit.basis is None:
         return location, scale2, fit.df
@@ -242,9 +287,9 @@ def column_deviation(md, fit, design):
     if fit.basis is None:
         raise ValueError("Column deviation requires a PCA model")
     y, _ = project_profiles(transform_profiles(md, fit.scale), fit.basis)
-    x = np.asarray(design, dtype=float)
-    mean = np.einsum("snp,nkp->snk", x, fit.beta)
-    h = np.einsum("snp,nkpq,snq->snk", x, fit.gram_inverse, x)
+    x = component_design(fit, design)
+    mean = np.einsum("snkp,nkp->snk", x, fit.beta)
+    h = np.einsum("snkp,nkpq,snkq->snk", x, fit.gram_inverse, x)
     with np.errstate(divide="ignore", invalid="ignore"):
         distance = (np.square(y - mean) / (fit.variance * (1 + h))).sum(axis=-1)
     k = fit.basis.shape[1]
