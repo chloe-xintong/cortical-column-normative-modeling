@@ -6,7 +6,11 @@ import subprocess
 import tempfile
 import time
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import contextmanager
 from importlib.metadata import version
+from types import SimpleNamespace
+from unittest.mock import patch
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -39,7 +43,19 @@ def fixed_warp(y, sex, thickness, age):
 
 
 def compare_node(node):
-    from analysis_results.figure6_new.compare_loo_models import fit_warped_z
+    from analysis_results.figure6_new import compare_loo_models
+
+    fit_warnings = []
+
+    @contextmanager
+    def capture(**kwargs):
+        with warnings.catch_warnings(**kwargs) as caught:
+            try:
+                yield caught
+            finally:
+                fit_warnings.extend(str(item.message).strip() for item in caught)
+
+    proxy = SimpleNamespace(catch_warnings=capture, simplefilter=warnings.simplefilter)
 
     _, targets, _, md, thickness, _, _ = warped_delta.inputs()
     cn = targets.loc[targets.diagnosis_at_scan.eq("Normal")]
@@ -57,14 +73,22 @@ def compare_node(node):
         approximate = fixed_warp(y, s, t, a)
         for i, value in enumerate(approximate):
             train = np.arange(len(y)) != i
+            fit_warnings.clear()
             try:
-                exact, *_ = fit_warped_z(
-                    y[train], s[train], t[train], y[i], s[i], t[i],
-                    "figure6_exact_loo", age_train=a[train], age_test=a[i],
-                )
+                with patch.object(compare_loo_models, "warnings", proxy):
+                    exact, *_ = compare_loo_models.fit_warped_z(
+                        y[train], s[train], t[train], y[i], s[i], t[i],
+                        "figure6_exact_loo", age_train=a[train], age_test=a[i],
+                    )
             except (ValueError, RuntimeError, FloatingPointError, np.linalg.LinAlgError):
                 exact = np.nan
-            records.append((node, depth, cn.subject_id.to_numpy()[valid][i], value, exact))
+            convergence = any(
+                term in message.lower() for message in fit_warnings for term in (
+                    "converg", "optim", "posterior estimation failed", "abnormal", "line search",
+                )
+            )
+            records.append((node, depth, cn.subject_id.to_numpy()[valid][i], value, exact,
+                            convergence, " | ".join(dict.fromkeys(fit_warnings))))
     return records
 
 
@@ -87,17 +111,19 @@ def main():
     nodes = pd.read_csv(smoke).node_index.unique()[:4]
     with ProcessPoolExecutor(max_workers=args.workers) as executor:
         records = [row for result in executor.map(isolated_worker, nodes) for row in result]
-    scores = pd.DataFrame(records, columns=["node", "depth", "subject_id", "fixed_warp_z", "exact_z"])
+    scores = pd.DataFrame(records, columns=["node", "depth", "subject_id", "fixed_warp_z", "exact_z",
+                                          "convergence_warning", "exact_fit_warnings"])
     scores["absolute_error"] = (scores.fixed_warp_z - scores.exact_z).abs()
     if not scores.absolute_error.notna().any():
         raise RuntimeError("No matched finite z scores")
-    out = base.REPO / "analysis_results/figure6_modeling/outputs/warp_loo_smoke"
+    out = base.REPO / "analysis_results/figure6_modeling/outputs/warp_loo_diagnostic_smoke"
     out.mkdir(parents=True, exist_ok=True)
     scores.to_csv(out / "scores.csv", index=False)
     summary = scores.groupby("node").absolute_error.agg(["size", "count", "median", "max"])
     summary.loc["all"] = [len(scores), scores.absolute_error.count(),
                           scores.absolute_error.median(), scores.absolute_error.max()]
     summary.to_csv(out / "summary.csv")
+    diagnostic_tables(scores, out)
     with (out.parent / "task1" / "run_metadata.json").open() as stream:
         inputs = json.load(stream)["inputs"]
     base.write_json(out / "run_metadata.json", {
@@ -110,6 +136,36 @@ def main():
         "started_utc_epoch": started,
         "elapsed_seconds": time.time() - started,
     })
+
+
+def diagnostic_tables(scores, out):
+    paired = scores.loc[scores.absolute_error.notna()].copy()
+    bands = {d: b for b, depths in base.DEPTH_BANDS.items() for d in depths}
+    paired["band"] = paired.depth.map(bands)
+    paired["exact_abs_z"] = paired.exact_z.abs()
+    outliers = paired.loc[paired.absolute_error.gt(0.5)]
+    outliers.to_csv(out / "large_errors.csv", index=False)
+    groups = [(band, outliers.loc[outliers.band.eq(band)]) for band in bands.values()]
+    distribution = []
+    for band, subset in [("all", outliers), *dict(groups).items()]:
+        absolute = subset.exact_abs_z
+        distribution.append({
+            "band": band, "n": len(subset), "convergence_warnings": int(subset.convergence_warning.sum()),
+            "any_fit_warnings": int(subset.exact_fit_warnings.ne("").sum()),
+            "exact_abs_z_min": absolute.min(), "exact_abs_z_q25": absolute.quantile(.25),
+            "exact_abs_z_median": absolute.median(), "exact_abs_z_q75": absolute.quantile(.75),
+            "exact_abs_z_max": absolute.max(), "exact_extreme_n": int(absolute.gt(2).sum()),
+        })
+    pd.DataFrame(distribution).to_csv(out / "large_error_distribution.csv", index=False)
+    refit = paired.fixed_warp_z.abs().gt(1.5)
+    exact_flag = paired.exact_abs_z.gt(2)
+    hybrid_flag = paired.fixed_warp_z.where(~refit, paired.exact_z).abs().gt(2)
+    pd.DataFrame([{
+        "n": len(paired), "n_refit": int(refit.sum()), "refit_fraction": refit.mean(),
+        "matching_fraction": hybrid_flag.eq(exact_flag).mean(),
+        "false_negative": int((~hybrid_flag & exact_flag).sum()),
+        "false_positive": int((hybrid_flag & ~exact_flag).sum()),
+    }]).to_csv(out / "hybrid_classification.csv", index=False)
 
 
 if __name__ == "__main__":
