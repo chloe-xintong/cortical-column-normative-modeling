@@ -147,7 +147,7 @@ def merge(root, data):
     })
 
 
-def score(y, design, cn):
+def score(y, design, cn, z_method="predictive"):
     valid = np.isfinite(y) & np.isfinite(design).all(axis=1)
     train = valid & cn
     x, response = design[train], y[train]
@@ -167,11 +167,16 @@ def score(y, design, cn):
     e[candidates] = y[candidates] - design[candidates] @ beta
     if sse > 0:
         z[candidates] = e[candidates] / np.sqrt(sse / (n - p))
+        if z_method == "predictive":
+            leverage = np.square(design[candidates] @ inverse).sum(axis=1)
+            z[candidates] = base.predictive_z(z[candidates] / np.sqrt(1 + leverage), n - p)
     h = np.einsum("ij,ji->i", x, inverse)
     with np.errstate(divide="ignore", invalid="ignore"):
         deleted_error = r / (1 - h)
         deleted_var = (sse - r**2 / (1 - h)) / (n - p - 1)
         deleted_z = deleted_error / np.sqrt(deleted_var)
+        if z_method == "predictive":
+            deleted_z = base.predictive_z(deleted_z * np.sqrt(1 - h), n - p - 1)
     index = np.flatnonzero(train)
     usable = (1 - h > 1e-10) & np.isfinite(deleted_error)
     e[index[usable]] = deleted_error[usable]
@@ -180,7 +185,7 @@ def score(y, design, cn):
     return e, z
 
 
-def second(root):
+def second(root, z_method="predictive"):
     if json.loads((root / "merge_report.json").read_text())["status"] != "complete":
         raise ValueError("Merge incomplete")
     delta = np.load(root / "delta_md.npy", mmap_mode="r")
@@ -200,7 +205,7 @@ def second(root):
         for node in range(delta.shape[1]):
             x = np.column_stack((design, thickness[:, node])) if adjust else design
             for d in range(delta.shape[2]):
-                extra[:, node, d], z[:, node, d] = score(delta[:, node, d], x, cn)
+                extra[:, node, d], z[:, node, d] = score(delta[:, node, d], x, cn, z_method)
         extra.flush()
         z.flush()
         for band, depths in {**base.DEPTH_BANDS, "all": range(base.N_DEPTHS)}.items():
@@ -232,7 +237,7 @@ def second(root):
     )[["valid_fraction", "interval_coverage", "burden"]].median().to_csv(root / "stage2_qc.csv")
     base.write_json(root / "stage2_report.json", {
         "status": "complete", "cn_scoring": "LOO; patient scoring uses full older CN",
-        "z_scale": "training residual SD", "burden_threshold": 2,
+        "z_method": z_method, "burden_threshold": 2,
         "group_effects": "descriptive mean patient excess; no confidence intervals",
     })
 
@@ -243,9 +248,10 @@ def main():
     parser.add_argument("root", type=Path)
     parser.add_argument("start", type=int, nargs="?")
     parser.add_argument("stop", type=int, nargs="?")
+    parser.add_argument("--z-method", choices=("legacy", "predictive"), default="predictive")
     args = parser.parse_args()
     if args.action == "second":
-        second(args.root)
+        second(args.root, args.z_method)
         return
     data = inputs()
     if args.action == "merge":
