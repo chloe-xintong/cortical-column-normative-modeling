@@ -127,6 +127,8 @@ def fit_warped_z(
     name: str,
     *,
     return_nll: bool = False,
+    age_train: np.ndarray | None = None,
+    age_test: float | None = None,
 ) -> tuple[float, float, float, bool] | tuple[float, float]:
     thickness_mean = float(thickness_train.mean())
     thickness_scale = float(thickness_train.std(ddof=0))
@@ -143,6 +145,13 @@ def fit_warped_z(
         sex_test,
         (thickness_test - thickness_mean) / thickness_scale,
     ]])
+    if age_train is not None:
+        age_mean = float(age_train.mean())
+        age_scale = float(age_train.std(ddof=0))
+        if age_test is None or not np.isfinite(age_scale) or age_scale <= 0:
+            raise ValueError("Invalid age covariate in warped fit")
+        x_train = np.column_stack([x_train, (age_train - age_mean) / age_scale])
+        x_test = np.column_stack([x_test, [(age_test - age_mean) / age_scale]])
     response_train = (y_train - response_mean) / response_scale
     response_test = np.asarray([(y_test - response_mean) / response_scale])
     be_train = xr.DataArray(
