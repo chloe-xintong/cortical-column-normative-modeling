@@ -40,13 +40,44 @@ A1_SHARD_INDEX = {"M01u": 4, "M01": 1}              # positions in task4_log_a1 
 BANDS = {**base.DEPTH_BANDS, "all": tuple(range(21))}
 TAIL = 0.02275
 Z_UNITS = 6                                         # folds 0-4 (OOF), 5 = all 156 CN for patients
+# R7 mode: unit 5 uses the fixed 5 mm bandwidth (amendment A2); unit 6 is the
+# fixed 3 mm A2 sensitivity fit. Other/Impaired and Unknown aged 50-78 are added.
+R7_FIXED = {5: 5.0, 6: 3.0}
+R7_EXTRA = {"Other/Impaired non-demented": "other_impaired_target", "Unknown": "unknown_target"}
 
 
-def load(smoke):
+def r7_targets(targets):
+    """Append R7 cohort-C Other/Impaired and Unknown participants and cohort flags."""
+    membership = pd.read_csv(ROOT / "r7_cohort/cohort_membership.csv", dtype={"subject_id": str})
+    roster = pd.read_csv(base.FIGURE7_ROOT / "inputs/final_analysis_roster.csv", dtype={"subject_id": str})
+    extra_ids = membership.loc[membership.cohort_C & membership.diagnosis_at_scan.isin(R7_EXTRA), "subject_id"]
+    extra = roster.loc[roster.subject_id.isin(extra_ids)].copy()
+    if len(extra) != len(extra_ids):
+        raise ValueError("An R7 cohort-C participant is missing from the Figure 7 roster")
+    extra = extra.rename(columns={"age_at_scan": "actual_age", "analysis_row_index": "matrix_row_index"})
+    extra["reference_or_target"] = "target"
+    extra["model_role"] = extra.diagnosis_at_scan.map(R7_EXTRA)
+    extra["matrix_source"] = "figure7"
+    extra["row_index"] = np.nan
+    columns = list(dict.fromkeys([*targets.columns, *extra.columns]))
+    out = pd.concat([targets.reindex(columns=columns), extra.reindex(columns=columns)], ignore_index=True)
+    flags = membership.set_index("subject_id")[["cohort_G", "cohort_C"]]
+    out["cohort_G"] = out.subject_id.map(flags.cohort_G).fillna(False).astype(bool)
+    out["cohort_C"] = out.subject_id.map(flags.cohort_C).fillna(False).astype(bool)
+    return out
+
+
+def load(smoke, r7=False):
     """Young and target arrays on the formal node order (or four smoke nodes)."""
     young_ids, nodes, young_y, young_x, graph, _, paths, metadata = young_inputs(smoke)
     young, targets, _, md, thick, md7, thick7 = warped_delta.inputs()
     targets = targets.reset_index(drop=True)
+    if r7:
+        base_folds = cohort_folds(targets)[3]
+        targets = r7_targets(targets)
+        if not np.array_equal(cohort_folds(targets)[3][:len(base_folds)], base_folds):
+            raise ValueError("Appending R7 participants changed the CN fold assignment")
+        paths += [ROOT / "r7_cohort/cohort_membership.csv"]
     y = np.full((len(targets), len(nodes), base.N_DEPTHS), np.nan)
     th = np.full((len(targets), len(nodes)), np.nan)
     columns = (nodes[:, None] * base.N_DEPTHS + np.arange(base.N_DEPTHS)).ravel()
@@ -76,18 +107,23 @@ def predictive_scores(fit, y, x):
         return base.predictive_z(statistic, df)
 
 
-def z_unit(unit, data, weights, bandwidths):
-    """Fit one Z-layer training set; return scored target rows, z and selection."""
+def z_unit(unit, data, weights, bandwidths, fixed=None):
+    """Fit one Z-layer training set; return scored target rows, z and selection.
+
+    fixed maps a unit to a bandwidth that overrides the inner-CV choice (A2); the
+    inner CV is still run and recorded.
+    """
     cn, folds = data["cn"], data["folds"]
+    fixed = fixed or {}
     if unit < 5:
         train, test = np.flatnonzero(cn & (folds != unit)), np.flatnonzero(cn & (folds == unit))
     else:
         train, test = np.flatnonzero(cn), np.flatnonzero(~cn)
     y, x = data["y"], data["x_z"]
-    labels = inner_split(len(train), unit, "all", 0)    # Task 5 seeds for full training sets
+    labels = inner_split(len(train), min(unit, 5), "all", 0)    # Task 5 seeds for full training sets
     choice, inner = select_bandwidth(y[train], x[train], weights, bandwidths, labels)
     fit = task4.fit_profiles(y[train], x[train], "log", centered=True)
-    b = bandwidths[choice]
+    b = fixed.get(unit, bandwidths[choice])
     if b > 0:
         fit = task4.pool_with_weights(fit, weights[b], False, "none")
     return test, predictive_scores(fit, y[test], x[test]), b, inner, len(train)
@@ -210,7 +246,7 @@ def roster_frame(targets, cn, folds):
             raise ValueError("age_at_scan and actual_age disagree")
     else:
         roster["age_at_scan"] = roster.actual_age
-    roster["z_scoring"] = np.where(cn, "older_cn_oof", "patient_full_cn_fit")
+    roster["z_scoring"] = np.where(cn, "older_cn_oof", "nonreference_full_cn_fit")
     roster["z_outer_fold"] = np.where(cn, folds, -1)
     return roster
 
@@ -261,15 +297,22 @@ def run_t(data, out, smoke):
         banded.to_csv(out / f"t_participant_depth_band_deviation_burden_{name}.csv", index=False)
 
 
-def run_z_summary(data, out, bandwidths):
+def run_z_summary(data, out, bandwidths, r7=False):
     n_t = len(data["targets"])
     z = np.full((n_t, len(data["nodes"]), base.N_DEPTHS), np.nan, np.float32)
     picks = []
-    for unit in range(Z_UNITS):
+    roles = {5: "all_156_for_nonreference" + (" (fixed 5 mm, A2)" if r7 else ""),
+             6: "all_156_for_nonreference (fixed 3 mm, A2 sensitivity)"}
+    for unit in range(Z_UNITS + (1 if r7 else 0)):
         with np.load(out / "shards" / f"{unit}.npz", allow_pickle=False) as d:
-            z[d["rows"]] = d["z"]
-            picks.append({"unit": unit, "role": "oof_fold" if unit < 5 else "all_156_for_patients",
+            if unit < Z_UNITS:
+                z[d["rows"]] = d["z"]
+            else:
+                z_sens = np.full_like(z, np.nan)
+                z_sens[d["rows"]] = d["z"]
+            picks.append({"unit": unit, "role": "oof_fold" if unit < 5 else roles[unit],
                           "n_train": int(d["n_train"]), "bandwidth_mm": float(d["bandwidth"]),
+                          "inner_cv_choice_mm": float(bandwidths[int(np.argmin(d["inner"]))]),
                           **{f"inner_mll_{b:g}mm": s for b, s in zip(bandwidths, d["inner"])}})
     covered = np.zeros(n_t, bool)
     for unit in range(Z_UNITS):
@@ -306,6 +349,13 @@ def run_z_summary(data, out, bandwidths):
     total, banded = burden_rows(z, roster, overall.lower_threshold, overall.upper_threshold)
     total.to_csv(out / "participant_deviation_burden_empirical_threshold.csv", index=False)
     banded.to_csv(out / "participant_depth_band_deviation_burden_empirical_threshold.csv", index=False)
+    if r7:
+        # A2 sensitivity: CN keep their OOF scores; non-reference participants use 3 mm.
+        z_sens = np.where(cn[:, None, None], z, z_sens)
+        np.save(out / "z_M01u_nonref_3mm.npy", z_sens)
+        total, banded = burden_rows(z_sens, roster)
+        total.to_csv(out / "participant_deviation_burden_nonref_3mm.csv", index=False)
+        banded.to_csv(out / "participant_depth_band_deviation_burden_nonref_3mm.csv", index=False)
 
 
 def main():
@@ -313,15 +363,20 @@ def main():
     parser.add_argument("--mode", choices=("smoke", "full"), default="smoke")
     parser.add_argument("--stage", choices=("t", "z", "z-summary", "all"), default="all")
     parser.add_argument("--unit", type=int)
+    parser.add_argument("--r7", action="store_true",
+                        help="R7 cohort: add Other/Impaired and Unknown 50-78; A2 fixed 5 mm (3 mm sensitivity)")
     args = parser.parse_args()
     started = time.time()
     smoke = args.mode == "smoke"
     if not smoke and args.stage == "all":
         parser.error("Full runs use --stage t, z (array) and z-summary")
-    root = ROOT / ("task6_smoke" if smoke else "task6")
-    data = load(smoke)
-    if len(data["targets"]) != 180 or data["cn"].sum() != 156:
-        raise ValueError("Expected 156 older CN and 24 patients")
+    root = ROOT / (("task6_r7" if args.r7 else "task6") + ("_smoke" if smoke else ""))
+    data = load(smoke, args.r7)
+    expected = 220 if args.r7 else 180
+    if len(data["targets"]) != expected or data["cn"].sum() != 156:
+        raise ValueError(f"Expected 156 older CN and {expected} targets")
+    n_units = Z_UNITS + (1 if args.r7 else 0)
+    fixed = R7_FIXED if args.r7 else None
     bandwidths = (0., 8.) if smoke else BANDWIDTHS
     if args.stage in ("t", "all"):
         out = root / "t_layer"
@@ -334,24 +389,25 @@ def main():
         out = root / "z_layer"
         (out / "shards").mkdir(parents=True, exist_ok=True)
         if args.stage in ("z", "all"):
-            units = range(Z_UNITS) if args.stage == "all" else [args.unit]
-            if args.stage == "z" and (args.unit is None or not 0 <= args.unit < Z_UNITS):
-                parser.error(f"--stage z requires --unit 0 through {Z_UNITS - 1}")
+            units = range(n_units) if args.stage == "all" else [args.unit]
+            if args.stage == "z" and (args.unit is None or not 0 <= args.unit < n_units):
+                parser.error(f"--stage z requires --unit 0 through {n_units - 1}")
             weights = {b: task4.kernel_weights(data["graph"], b, data["nodes"])[:, data["nodes"]]
-                       for b in bandwidths if b > 0}
+                       for b in sorted({*bandwidths, *(fixed or {}).values()}) if b > 0}
             for unit in units:
-                rows, z, b, inner, n_train = z_unit(unit, data, weights, bandwidths)
+                rows, z, b, inner, n_train = z_unit(unit, data, weights, bandwidths, fixed)
                 tmp = out / "shards" / f"{unit}.tmp.npz"
                 np.savez_compressed(tmp, rows=rows, z=z.astype(np.float32), bandwidth=b,
                                     inner=inner, n_train=n_train)
                 tmp.replace(out / "shards" / f"{unit}.npz")
         if args.stage in ("z-summary", "all"):
-            run_z_summary(data, out, bandwidths)
+            run_z_summary(data, out, bandwidths, args.r7)
             metadata_json(out, args, started, data["paths"],
                           {"bandwidths": bandwidths, "inner_folds": 5, "seed": 196,
                            "variance_correction": "none", "intercept": "unpooled (M01u type)",
                            "design": "1, (age - 60)/10, sex code 2, local thickness; centred per node",
-                           "empirical_tail_per_side": TAIL})
+                           "empirical_tail_per_side": TAIL, "r7": args.r7,
+                           "fixed_bandwidths": fixed or {}})
 
 
 if __name__ == "__main__":

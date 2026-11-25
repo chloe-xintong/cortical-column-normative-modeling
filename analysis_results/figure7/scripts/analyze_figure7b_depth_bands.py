@@ -46,6 +46,11 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--total-burden", type=Path, required=True)
     p.add_argument("--band-burden", type=Path, required=True)
     p.add_argument("--output-dir", type=Path, required=True)
+    # Cohort checks are configurable for re-scored inputs (R7); defaults are the frozen cohort.
+    p.add_argument("--cohort-column", default=None,
+                   help="keep only rows where this boolean column is true (default: no filter)")
+    p.add_argument("--expected-n", type=int, default=111)
+    p.add_argument("--expected-cognition-n", type=int, default=109)
     return p.parse_args()
 
 
@@ -83,8 +88,11 @@ def main() -> None:
     a.output_dir.mkdir(parents=True, exist_ok=True)
     total = pd.read_csv(a.total_burden, dtype={"subject_id": str})
     bands = pd.read_csv(a.band_burden, dtype={"subject_id": str})
-    if len(total) != 111 or bands.shape[0] != 333:
-        raise RuntimeError("Expected formal N=111 total burden and 3×111 band rows")
+    if a.cohort_column:
+        total = total.loc[total[a.cohort_column].astype(bool)].reset_index(drop=True)
+        bands = bands.loc[bands[a.cohort_column].astype(bool)].reset_index(drop=True)
+    if len(total) != a.expected_n or bands.shape[0] != 3 * a.expected_n:
+        raise RuntimeError(f"Expected N={a.expected_n} total burden and 3×{a.expected_n} band rows")
     if set(bands.depth_band) != set(BANDS):
         raise RuntimeError("Unexpected depth-band labels")
     wide = bands.pivot(index="subject_id", columns="depth_band",
@@ -92,8 +100,8 @@ def main() -> None:
     wide = wide.rename(columns={band: f"{band}_burden" for band in BANDS})
     data = total.merge(wide, on="subject_id", validate="one_to_one")
     data = data.loc[data.global_cognition.notna()].copy()
-    if len(data) != 109 or data.subject_id.nunique() != 109:
-        raise RuntimeError("Formal Figure 7B cognition-complete cohort is not N=109")
+    if len(data) != a.expected_cognition_n or data.subject_id.nunique() != a.expected_cognition_n:
+        raise RuntimeError(f"Figure 7B cognition-complete cohort is not N={a.expected_cognition_n}")
     data.to_csv(a.output_dir / "figure7b_depth_band_participant_table.csv", index=False)
 
     rank_rows = []
