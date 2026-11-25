@@ -3,3 +3,17 @@
 - R3（空间池化）：若 M01−M00 的 ΔMLL 95% CI 完全 < 0，且 M01 的 ±2 覆盖率与 95.45% 的偏差不大于 M00，则采用池化；否则以 M00 为主模型，池化作为敏感性分析。
 - R4（PCA）：若 M10−M00（或采用池化时 M11−M01）的 ΔMLL 95% CI 上界 < 0.01（非劣效），则采用 PCA 版本（因为它额外提供整列偏离指标）；否则不采用。
 - 所有规则只在留出数据的结果上判断一次，不根据结果修改网格、阈值或规则。
+
+## Amendment (2026-11-25): older-CN scoring if R1 selects B
+
+Task 2 retains participant LOO and the original R1 rule. If R1 selects B,
+stage-two older controls use a shared, fixed-seed (196), age- and sex-stratified
+five-fold out-of-fold design for all compared models. Within each sex, sort
+participants by age and randomly distribute each consecutive block of five
+across the folds. Patients are scored with each model fit to the full set of
+156 older controls, using available data at each position.
+
+This amendment was made before viewing the full-cohort Task 2 B MLL or the
+formal R1 result. Earlier B smoke and historical results were already known.
+The change reduces computational cost and matches the five-fold design of
+the prior Figure 6 analysis. It does not enter R1.
