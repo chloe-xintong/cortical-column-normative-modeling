@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-import analysis_results.figure6.figure6_new.run_young_reference as base
+from analysis_results.figure6_new import run_young_reference as base
 
 
 def inputs():

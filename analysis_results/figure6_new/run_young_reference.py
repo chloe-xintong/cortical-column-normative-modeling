@@ -28,7 +28,10 @@ FEATURE_ROOT = Path(
     "/mnt/newStor/paros/paros_WORK/xintong/results/"
     "figure5_age_prediction/outputs/features"
 )
-FIGURE6_ROOT = REPO / "analysis_results/figure6/ico4_warped_m2_186"
+FIGURE6_ROOT = Path(
+    "/mnt/newStor/paros/paros_WORK/xintong/result/"
+    "cortical_trajectory_analysis/analysis_results/figure6/ico4_warped_m2_186"
+)
 FIGURE7_ROOT = Path(
     "/mnt/newStor/paros/paros_WORK/xintong/result/"
     "cortical_trajectory_analysis/analysis_results/figure7"
