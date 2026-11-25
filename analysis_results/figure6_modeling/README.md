@@ -215,9 +215,9 @@ Nested choice: M01u 5 mm in 37/37 folds.
 | M01u − M01 no correction | +0.0009 [−0.0019, +0.0037] |
 
 By band, M01u − M01 (no correction) is −0.0013 (outer), −0.0001 (middle) and
-**+0.0041 [+0.0021, +0.0061] (inner)**. In the inner band, smoothing the
-intercept gives slightly better predictions; this is the price of removing the
-intercept-smoothing bias. Per-band M01u − M00 is −0.036 / −0.039 / −0.041
+**+0.0041 [+0.0021, +0.0061] (inner)**. In the inner band, M01u predicts
+slightly worse than M01 (about 0.004). This is the cost of removing the
+intercept-smoothing bias (内层 M01u 比 M01 差 0.004，这是去掉截距平滑偏差的代价). Per-band M01u − M00 is −0.036 / −0.039 / −0.041
 (outer / middle / inner).
 
 Shards: `/mnt/newStor/paros/paros_WORK/xintong/code/cortical_trajectory_analysis/analysis_results/figure6_modeling/outputs/task4_log_a1/shards/` (cluster only).
@@ -239,11 +239,38 @@ analytically, SD(r) is about 1/√36 = 0.167.
 The M01u spread lies below the noise reference. Pooled slopes still contain
 the node's own estimate, which partly orthogonalises z to the local
 covariates, so the permutation reference is an upper bound, not an exact
-null. No excess appears, and stratum means are small relative to the
-spread:
+null.
+
+**Conclusion: no slope-smoothing bias beyond noise was detected (the
+permutation reference is an upper bound).** 结论：未检测到超出噪声的斜率平滑偏差
+（置换参照为上界）。Stratum means are small relative to the spread:
 - r_thick: |mean| ≤ 0.026 in curvature quartiles and mask rings.
 - sex difference: at most +0.04 (most-positive curvature quartile) and +0.06
   (ring 2), against a node SD of about 0.27.
 
 The maps show unstructured, salt-and-pepper variation, with no central
 sulcus stripes.
+
+## Task 5: learning curve in older controls (`task5.py`)
+
+Older CN (n = 156), log MD ~ age + sex + thickness, centred per node.
+- Outer: the shared age- and sex-stratified five folds (seed 196) are the fixed
+  test sets.
+- Training sets: subsamples of n_train ∈ {37, 60, 100} (20 repeats, fixed
+  seeds) plus the full training folds (one fit per fold). That is 305 units,
+  run as a Slurm array.
+- M00 is compared with M01u-type pooling (amendment A1).
+
+**Inner selection uses 5-fold CV, not LOO.** Within each training set, the M01u
+bandwidth (grid {0, 3, 5, 8, 12, 16, 24} mm, intercept unpooled, no variance
+correction) is chosen by an inner five-fold CV (fixed seed per unit). R5 only
+requires nested cross-validation, so this satisfies the rule. Each inner
+training set is about 80% of its outer training set, so the proportion is the
+same at every sample size. Inner LOO would cost about 25 times more at
+n ≈ 125. Task 6 Z-layer scoring uses the same inner five-fold selection.
+
+For each sample size and repeat, ΔMLL = M01u − M00 is the mean over the 156
+older controls, each scored once as a test participant.
+- Learning curve: median and 2.5–97.5% quantiles over the 20 repeats.
+- Full training folds: paired participant bootstrap 95% CI (seed 196,
+  10,000 draws). This feeds R5.
