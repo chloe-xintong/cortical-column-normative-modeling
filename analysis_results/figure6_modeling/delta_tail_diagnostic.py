@@ -35,6 +35,7 @@ def disagreement(t_z, delta_z):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("smoke", "full"), default="smoke")
+    parser.add_argument("--scale", choices=("raw", "log"), default="raw")
     args = parser.parse_args()
     started = time.time()
     folder = base.REPO / "analysis_results/figure6_modeling/outputs"
@@ -56,17 +57,25 @@ def main():
     buckets = {band: [] for band in ("all", *base.DEPTH_BANDS)}
     for node in nodes:
         observed = delta[:, node]
-        residual, h, _, t_z, delta_z = evaluate_node(node, data, observed, thickness[:, node], age, sex, cn)
+        residual, h, predictive_t, t_z, delta_z = evaluate_node(
+            node, data, observed, thickness[:, node], age, sex, cn, args.scale
+        )
         for band, depths in base.DEPTH_BANDS.items():
             for d in depths:
-                positions.append((node, d, band, *paired_correlations(observed[:, d], residual[:, d], h[:, d])))
+                positions.append((
+                    node, d, band, *paired_correlations(observed[:, d], residual[:, d], h[:, d]),
+                    correlation(observed[:, d], predictive_t[:, d]), correlation(t_z[:, d], delta_z[:, d]),
+                ))
             items = disagreement(t_z[:, depths], delta_z[:, depths])
             buckets[band].append(items)
             buckets["all"].append(items)
     out = folder / ("delta_tail_diagnostic" if args.mode == "full" else "delta_tail_smoke")
+    if args.scale == "log":
+        out = out.with_name(out.name + "_log")
     out.mkdir(parents=True, exist_ok=True)
     position = pd.DataFrame(positions, columns=[
         "node", "depth", "band", "r_residual", "r_leverage_adjusted", "r_change", "n",
+        "delta_predictive_t_r", "stage2_z_r",
     ])
     position.to_csv(out / "position_correlation.csv", index=False)
     summary = []
@@ -95,13 +104,36 @@ def main():
         "mean_direction_aligned_difference", "median_abs_difference", "p95_abs_difference",
         "fraction_abs_difference_gt_0_5", "extreme_class_disagreement",
     ]).to_csv(out / "stage2_tail_disagreement.csv", index=False)
+    comparison_paths = []
+    if args.scale == "log" and args.mode == "full":
+        comparison_paths = [folder / "task6_delta/position_consistency.csv",
+                            folder / "delta_tail_diagnostic/stage2_tail_disagreement.csv"]
+        original = pd.read_csv(comparison_paths[0]).rename(columns={
+            "node_index": "node", "depth_index": "depth", "delta_residual_r": "r_residual",
+        })
+        keys = ["node", "depth", "band"]
+        correlations = ["r_residual", "delta_predictive_t_r", "stage2_z_r"]
+        matched = original[keys + correlations].merge(position[keys + correlations],
+                                                       on=keys, suffixes=("_raw", "_log"),
+                                                       validate="one_to_one")
+        matched.to_csv(out / "position_scale_comparison.csv", index=False)
+        metrics = [f"{metric}_{scale}" for metric in correlations for scale in ("raw", "log")]
+        pd.concat([matched.assign(band="all"), matched]).groupby("band")[metrics].quantile(
+            [0.025, 0.5, 0.975]).to_csv(out / "position_scale_distribution.csv")
+        bins = ["band", "abs_t_lower_inclusive", "abs_t_upper_exclusive"]
+        current = pd.read_csv(out / "stage2_tail_disagreement.csv")
+        pd.read_csv(comparison_paths[1]).merge(current, on=bins, suffixes=("_raw", "_log"),
+                                                validate="one_to_one").to_csv(
+            out / "stage2_tail_scale_comparison.csv", index=False)
     inputs = json.loads(metadata_path.read_text())["inputs"]
+    inputs.extend({"path": str(path), "sha256": base.sha256(path)} for path in comparison_paths)
     if args.mode == "smoke":
         inputs.append({"path": str(smoke), "sha256": base.sha256(smoke)})
     base.write_json(out / "run_metadata.json", {
         "git_hash": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
         "inputs": inputs,
-        "parameters": {"mode": args.mode, "nodes": len(nodes), "absolute_t_bin_edges": BOUNDARIES[:-1].tolist()},
+        "parameters": {"mode": args.mode, "scale": args.scale, "nodes": len(nodes),
+                       "absolute_t_bin_edges": BOUNDARIES[:-1].tolist()},
         "environment": {p: version(p) for p in ("numpy", "pandas", "scipy", "nibabel")},
         "started_utc_epoch": started, "elapsed_seconds": time.time() - started,
     })

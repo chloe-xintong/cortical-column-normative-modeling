@@ -41,7 +41,7 @@ def icc_agreement(a, b):
     return (ms_subject - ms_error) / denominator if denominator > 0 else np.nan
 
 
-def evaluate_node(node, data, delta, stage_thickness, age, sex, cn):
+def evaluate_node(node, data, delta, stage_thickness, age, sex, cn, scale="raw"):
     young, targets, _, md, thickness, md7, thickness7 = data
     rows = young.matrix_row_index.to_numpy(int)
     y_sex = young.SUBJECT_SEX.eq(2).to_numpy(float)
@@ -51,6 +51,12 @@ def evaluate_node(node, data, delta, stage_thickness, age, sex, cn):
         raise ValueError(f"Delta thickness disagrees at node {node}")
     target_y = base.extract_target_node(md, md7, targets, node, False)
     reference_y = md[rows, node * base.N_DEPTHS:(node + 1) * base.N_DEPTHS]
+    if scale == "log":
+        with np.errstate(divide="ignore", invalid="ignore"):
+            reference_y = np.log(np.where(reference_y > 0, reference_y, np.nan).astype(float))
+            target_y = np.log(np.where(target_y > 0, target_y, np.nan).astype(float))
+    elif scale != "raw":
+        raise ValueError(f"Unsupported scale: {scale}")
     design = np.column_stack((np.ones(len(sex)), sex, ot))
     stage = np.column_stack((np.ones(len(sex)), (age - 60) / 10, sex, ot))
     residual = np.full_like(delta, np.nan, dtype=float)
