@@ -1,6 +1,9 @@
 """Compare fixed-warp closed-form LOO with exact warped refits on four nodes."""
 import argparse
+import json
+import os
 import subprocess
+import tempfile
 import time
 from concurrent.futures import ProcessPoolExecutor
 from importlib.metadata import version
@@ -65,6 +68,15 @@ def compare_node(node):
     return records
 
 
+def isolated_worker(node):
+    # ArviZ writes a shared warning stamp during import. One cache per worker
+    # prevents concurrent imports from replacing the same temporary file.
+    with tempfile.TemporaryDirectory(prefix="fig6-warp-worker-") as cache:
+        os.environ["XDG_CACHE_HOME"] = cache
+        os.environ["MPLCONFIGDIR"] = cache
+        return compare_node(node)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("smoke",), default="smoke")
@@ -74,7 +86,7 @@ def main():
     smoke = base.FIGURE6_ROOT / "smoke_nodes.csv"
     nodes = pd.read_csv(smoke).node_index.unique()[:4]
     with ProcessPoolExecutor(max_workers=args.workers) as executor:
-        records = [row for result in executor.map(compare_node, nodes) for row in result]
+        records = [row for result in executor.map(isolated_worker, nodes) for row in result]
     scores = pd.DataFrame(records, columns=["node", "depth", "subject_id", "fixed_warp_z", "exact_z"])
     scores["absolute_error"] = (scores.fixed_warp_z - scores.exact_z).abs()
     if not scores.absolute_error.notna().any():
@@ -86,8 +98,6 @@ def main():
     summary.loc["all"] = [len(scores), scores.absolute_error.count(),
                           scores.absolute_error.median(), scores.absolute_error.max()]
     summary.to_csv(out / "summary.csv")
-    import json
-
     with (out.parent / "task1" / "run_metadata.json").open() as stream:
         inputs = json.load(stream)["inputs"]
     base.write_json(out / "run_metadata.json", {
