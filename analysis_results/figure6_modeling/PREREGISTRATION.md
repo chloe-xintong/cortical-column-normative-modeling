@@ -17,3 +17,8 @@ This amendment was made before viewing the full-cohort Task 2 B MLL or the
 formal R1 result. Earlier B smoke and historical results were already known.
 The change reduces computational cost and matches the five-fold design of
 the prior Figure 6 analysis. It does not enter R1.
+
+## Amendment: spatial pooling decisions after Stop 2
+
+- **R5：** Z 层（老年 CN，log 尺度，age + sex + thickness）是否池化，由任务 5 中训练样本量最大时 M01 − M00 的 ΔMLL 决定：95% CI 完全小于 0 则采用，带宽在每个训练集内用嵌套交叉验证选择；否则不采用。
+- **R6（平滑偏差）：** 主模型仍为 M01。如果 |z̄| > 0.5 的 node 比例超过 1%，或者 Var(z̄_M01) − Var(z̄_M00) 超过 0.25 × (1/37)，则增加“截距不平滑、斜率和方差平滑”的敏感性分析，并在 T 图上并列展示。
