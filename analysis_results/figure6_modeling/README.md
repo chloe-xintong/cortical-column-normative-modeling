@@ -18,6 +18,6 @@ model selection and that disposition must be recorded here.
 
 If D is confirmed, repeat the delta consistency analysis with log-scale
 predictive T and compare with the existing linear-scale results. If B is
-confirmed, validate the hybrid LOO on 50 randomly selected nodes stratified
-by hemisphere with a fixed seed. Require exact agreement in the
-`abs(z) > 2` classification before using the hybrid in a full run.
+confirmed, use the shared age- and sex-stratified five-fold OOF design for
+older controls and all available older controls per position for patient
+scoring, as recorded in the preregistration amendment.
