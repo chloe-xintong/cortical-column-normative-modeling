@@ -87,6 +87,9 @@ def main():
         if args.family or (not args.summarize and (args.shard is None or not 0 <= args.shard < N_SHARDS)):
             parser.error("Full mode selects the family from R1 and requires a valid shard or --summarize")
         family = select_family(*(pd.read_csv(p) for p in paths))
+        smoke_metadata = ROOT / f"stage2_r1_smoke_{family}" / "run_metadata.json"
+        if not smoke_metadata.is_file():
+            raise RuntimeError(f"Smoke calibration must complete before running family {family}")
         out = ROOT / "stage2_r1"
         n_shards = N_SHARDS
         index = args.shard
