@@ -311,3 +311,48 @@ is close to the smallest effective pooling. A further decrease cannot be
 resolved on this grid.
 
 Shards: `/mnt/newStor/paros/paros_WORK/xintong/code/cortical_trajectory_analysis/analysis_results/figure6_modeling/outputs/task5/shards/` (305 npz, cluster only).
+
+## Task 6: final T and Z layers (`task6.py`; Slurm 370620/370621/370622, rosters rerun 370628/370629)
+
+**T layer (young reference, n = 37).**
+- Model: log MD ~ sex + thickness, centred per node, bandwidth 5 mm, no
+  variance correction. 5 mm was chosen in 37/37 nested folds and by
+  full-sample LOO (M01u −7.45546, M01 −7.45637).
+- **M01u** (main) and **M01** (intercept pooled, R6) are both generated.
+- Targets (156 older CN, 18 MCI, 6 AD) use the predictive t formula. Young CN
+  carry their nested-LOO T (from `task4_log_a1`).
+- In older CN, the M01 − M01u band-mean-T difference map equals the young LOO
+  z̄ difference exactly (r = 1.000, slope 1.00). The models differ only in the
+  intercept, so the R6 intercept-smoothing offset passes unchanged into T. Its
+  node SD (0.16–0.19) matches the spread of the mean-T maps themselves
+  (0.17–0.21).
+
+**Z layer (older CN, R5: pooled).**
+- Model: log MD ~ age + sex + thickness, centred, M01u-type pooling, bandwidth
+  chosen by inner five-fold CV (Task 5 seeds).
+- Older CN are scored out of fold (shared stratified five folds); patients are
+  scored by the fit to all 156.
+- Selected bandwidths: 5 mm in all five folds. The full-156 fit chose 3 mm,
+  essentially a tie (inner MLL −7.3335 at 3 mm vs −7.3334 at 5 mm).
+- Empirical thresholds are the 2.275th and 97.725th percentiles of older-CN
+  OOF Z over all positions (`empirical_thresholds.csv`).
+
+**Formats.**
+- Arrays are participant × node × depth float32: `t_layer/target_t_{M01u,M01}.npy`
+  (180), `young_loo_t_*.npy` (37) and `z_layer/z_M01u.npy` (180).
+- Metadata: `participants.csv` (rows) and `positions.csv` (node × depth).
+- Burden tables use the Figure 7 column set at |z| > 2, plus empirical-threshold
+  versions for Z.
+
+**Figure 7 smoke test** (`fig7_smoke.py` → `task6/fig7_smoke.json`): column
+check passes; the flow check fails. The unmodified Figure 7 entry points
+validate the frozen fixed-fold-1 cohort before any computation:
+- `analyze_figure7.py`: N = 111, Normal = `fold1_heldout_cn`.
+- `analyze_figure7b_depth_bands.py`: N = 111 total rows, 333 band rows,
+  N = 109 with complete cognition.
+
+The Task 6 cohort is 156 OOF CN + 18 MCI + 6 AD. Both scripts stopped at
+these checks; no statistic was computed or read.
+
+Large arrays (cluster only): `/mnt/newStor/paros/paros_WORK/xintong/code/cortical_trajectory_analysis/analysis_results/figure6_modeling/outputs/task6/t_layer/*.npy`, `/mnt/newStor/paros/paros_WORK/xintong/code/cortical_trajectory_analysis/analysis_results/figure6_modeling/outputs/task6/z_layer/z_M01u.npy`,
+`/mnt/newStor/paros/paros_WORK/xintong/code/cortical_trajectory_analysis/analysis_results/figure6_modeling/outputs/task6/z_layer/shards/`.
