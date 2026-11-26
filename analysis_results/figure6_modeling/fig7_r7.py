@@ -152,7 +152,7 @@ def figures(out, z, frame, positions, examples):
                 frac = np.nanmean(np.where(np.isfinite(zg[:, :, list(depths)]), zg[:, :, list(depths)] > 2, np.nan),
                                   axis=(0, 2))
                 label = "CN" if group == "Normal" else group
-                panels.append((f"{label} (n={len(rows)}) | {band}: fraction Z > 2", frac, .25, "coolwarm"))
+                panels.append((f"{label} (n={len(rows)}) | {band}: fraction Z > 2", frac, .25, "viridis", 0.))
         node_figure(out / "fig7a_overlap_maps.png", panels, nodes)
 
 

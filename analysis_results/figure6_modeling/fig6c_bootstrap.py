@@ -128,7 +128,7 @@ def run_job(job, data, weights, regions, labels, draws, out):
     tmp.replace(out / f"{job:03d}.npz")
 
 
-def surface_panel(fig, position, hemi, view, values, metadata, vmax, cmap, title):
+def surface_panel(fig, position, hemi, view, values, metadata, vmax, cmap, title, sequential=False):
     from nilearn import plotting
     import nibabel.freesurfer as fs
     mesh = str(SURF / f"{hemi}.inflated")
@@ -136,23 +136,32 @@ def surface_panel(fig, position, hemi, view, values, metadata, vmax, cmap, title
     data = np.full(len(sulc), np.nan)
     mask = metadata.hemisphere.eq(hemi).to_numpy()
     data[metadata.loc[mask, "ico_node_id"].to_numpy(int)] = values[mask]
+    if sequential:                     # keep true zeros visible; non-cortex / missing stays masked
+        data = np.where(np.isfinite(data), data + 1e-6, np.nan)
     ax = fig.add_subplot(*position, projection="3d")
     plotting.plot_surf_stat_map(mesh, np.nan_to_num(data), hemi="left" if hemi == "lh" else "right",
-                                view=view, bg_map=sulc, cmap=cmap, vmax=vmax, threshold=1e-9,
+                                view=view, bg_map=sulc, cmap=cmap, vmax=vmax,
+                                **({"vmin": 0., "symmetric_cbar": False, "threshold": 1e-9} if sequential
+                                   else {"threshold": 1e-9}),
                                 colorbar=False, axes=ax, figure=fig)
-    ax.set_title(title, fontsize=7)
+    ax.set_title(title, fontsize=7, loc="left" if "\n" in title and not title.startswith("\n") else "center")
 
 
 def node_figure(path, panels, metadata):
-    """panels: list of (row title, values, vmax, cmap); each row gets 4 views."""
+    """panels: list of (row title, values, vmax, cmap[, vmin]); each row gets 4 views.
+
+    With a fifth element (vmin, e.g. 0 for fractions) the scale is sequential
+    [vmin, vmax] and zeros are drawn, not masked. The row title is printed once.
+    """
     import matplotlib.pyplot as plt
     views = [("lh", "lateral"), ("lh", "medial"), ("rh", "lateral"), ("rh", "medial")]
     fig = plt.figure(figsize=(12, 2.6 * len(panels)))
-    for i, (title, values, vmax, cmap) in enumerate(panels):
+    for i, (title, values, vmax, cmap, *rest) in enumerate(panels):
+        vmin = rest[0] if rest else -vmax
         for j, (hemi, view) in enumerate(views):
             surface_panel(fig, (len(panels), 4, i * 4 + j + 1), hemi, view, values, metadata, vmax, cmap,
-                          f"{title} | {hemi} {view}")
-        sm = plt.cm.ScalarMappable(cmap=cmap, norm=plt.Normalize(-vmax, vmax))
+                          f"{title}\n{hemi} {view}" if j == 0 else f"\n{hemi} {view}", sequential=bool(rest))
+        sm = plt.cm.ScalarMappable(cmap=cmap, norm=plt.Normalize(vmin, vmax))
         fig.colorbar(sm, ax=fig.axes[-4:], shrink=.6, pad=.01)
     fig.savefig(path, dpi=130)
     plt.close(fig)
