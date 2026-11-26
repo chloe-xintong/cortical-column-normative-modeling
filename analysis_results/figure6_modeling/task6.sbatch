@@ -11,4 +11,5 @@ export PYTHONDONTWRITEBYTECODE=1
 args=(--mode full --stage "${STAGE:?set STAGE}")
 if [[ -n "${SLURM_ARRAY_TASK_ID:-}" ]]; then args+=(--unit "$SLURM_ARRAY_TASK_ID"); fi
 if [[ -n "${R7:-}" ]]; then args+=(--r7); fi
+if [[ -n "${ZVAR:-}" ]]; then args+=(--z-variant "$ZVAR"); fi
 exec /home/apps/ubuntu-22.04/anaconda3/bin/python -m analysis_results.figure6_modeling.task6 "${args[@]}"

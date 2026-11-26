@@ -107,7 +107,7 @@ def predictive_scores(fit, y, x):
         return base.predictive_z(statistic, df)
 
 
-def z_unit(unit, data, weights, bandwidths, fixed=None):
+def z_unit(unit, data, weights, bandwidths, fixed=None, pool_intercept=False):
     """Fit one Z-layer training set; return scored target rows, z and selection.
 
     fixed maps a unit to a bandwidth that overrides the inner-CV choice (A2); the
@@ -125,7 +125,7 @@ def z_unit(unit, data, weights, bandwidths, fixed=None):
     fit = task4.fit_profiles(y[train], x[train], "log", centered=True)
     b = fixed.get(unit, bandwidths[choice])
     if b > 0:
-        fit = task4.pool_with_weights(fit, weights[b], False, "none")
+        fit = task4.pool_with_weights(fit, weights[b], pool_intercept, "none")
     return test, predictive_scores(fit, y[test], x[test]), b, inner, len(train)
 
 
@@ -363,6 +363,8 @@ def main():
     parser.add_argument("--mode", choices=("smoke", "full"), default="smoke")
     parser.add_argument("--stage", choices=("t", "z", "z-summary", "all"), default="all")
     parser.add_argument("--unit", type=int)
+    parser.add_argument("--z-variant", choices=("m01u", "m01"), default="m01u",
+                        help="m01: intercept pooled (R7 sensitivity 6), fixed 5 mm for every unit")
     parser.add_argument("--r7", action="store_true",
                         help="R7 cohort: add Other/Impaired and Unknown 50-78; A2 fixed 5 mm (3 mm sensitivity)")
     args = parser.parse_args()
@@ -377,6 +379,11 @@ def main():
         raise ValueError(f"Expected 156 older CN and {expected} targets")
     n_units = Z_UNITS + (1 if args.r7 else 0)
     fixed = R7_FIXED if args.r7 else None
+    m01 = args.z_variant == "m01"
+    if m01:
+        if not args.r7:
+            parser.error("--z-variant m01 is defined for the R7 cohort")
+        n_units, fixed = Z_UNITS, {u: 5.0 for u in range(Z_UNITS)}
     bandwidths = (0., 8.) if smoke else BANDWIDTHS
     if args.stage in ("t", "all"):
         out = root / "t_layer"
@@ -386,7 +393,7 @@ def main():
                       {"bandwidth_mm": T_BANDWIDTH, "models": T_MODELS, "variance_correction": "none",
                        "design": "1, sex code 2, local thickness; centred per node"})
     if args.stage in ("z", "z-summary", "all"):
-        out = root / "z_layer"
+        out = root / ("z_layer_m01" if m01 else "z_layer")
         (out / "shards").mkdir(parents=True, exist_ok=True)
         if args.stage in ("z", "all"):
             units = range(n_units) if args.stage == "all" else [args.unit]
@@ -395,18 +402,18 @@ def main():
             weights = {b: task4.kernel_weights(data["graph"], b, data["nodes"])[:, data["nodes"]]
                        for b in sorted({*bandwidths, *(fixed or {}).values()}) if b > 0}
             for unit in units:
-                rows, z, b, inner, n_train = z_unit(unit, data, weights, bandwidths, fixed)
+                rows, z, b, inner, n_train = z_unit(unit, data, weights, bandwidths, fixed, m01)
                 tmp = out / "shards" / f"{unit}.tmp.npz"
                 np.savez_compressed(tmp, rows=rows, z=z.astype(np.float32), bandwidth=b,
                                     inner=inner, n_train=n_train)
                 tmp.replace(out / "shards" / f"{unit}.npz")
         if args.stage in ("z-summary", "all"):
-            run_z_summary(data, out, bandwidths, args.r7)
+            run_z_summary(data, out, bandwidths, args.r7 and not m01)
             metadata_json(out, args, started, data["paths"],
                           {"bandwidths": bandwidths, "inner_folds": 5, "seed": 196,
                            "variance_correction": "none", "intercept": "unpooled (M01u type)",
                            "design": "1, (age - 60)/10, sex code 2, local thickness; centred per node",
-                           "empirical_tail_per_side": TAIL, "r7": args.r7,
+                           "empirical_tail_per_side": TAIL, "r7": args.r7, "z_variant": args.z_variant,
                            "fixed_bandwidths": fixed or {}})
 
 
