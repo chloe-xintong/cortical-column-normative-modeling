@@ -9,7 +9,12 @@ Each bootstrap draw therefore resamples both samples with replacement:
 - the 156 older CN: mean T uses the resampled participants, and the Z-layer
   model (log MD ~ age + sex + thickness, M01u type, 5 mm) is refitted to give
   the age slope (per decade, log MD).
-Bandwidths are fixed at 5 mm (not reselected within draws).
+Bandwidths are fixed at 5 mm (not reselected within draws), so all confidence
+intervals are conditional on the 5 mm bandwidth.
+
+The depth specificity of the age effect is the outer − inner difference of the
+Z-layer age slope, computed inside each draw (whole cortex and per DK region;
+BH-FDR over the 68 regions).
 
 Outputs: depth-band means (all nodes equally weighted) and DK-region x band
 means with percentile CIs and bootstrap p-values (two-sided, against 0;
@@ -186,6 +191,26 @@ def summarize(out, data, weights, regions, labels, metadata, n_jobs):
                                     "nodes": int((regions == label).sum()), "estimate": est_region[r, b],
                                     "ci_low": np.nanquantile(s, .025), "ci_high": np.nanquantile(s, .975),
                                     "bootstrap_se": np.nanstd(s, ddof=1), "p_bootstrap": p[r, b]})
+    # Outer - inner age-slope difference, computed within each draw.
+    q, o, i = quantities.index("age_slope"), list(BANDS).index("outer"), list(BANDS).index("inner")
+    diff_band = band[:, q, o] - band[:, q, i]
+    est_diff = np.nanmean(point["age_slope"][:, o]) - np.nanmean(point["age_slope"][:, i])
+    band_rows.append({"quantity": "age_slope", "band": "outer_minus_inner", "estimate": est_diff,
+                      "ci_low": np.nanquantile(diff_band, .025), "ci_high": np.nanquantile(diff_band, .975),
+                      "bootstrap_se": np.nanstd(diff_band, ddof=1), "p_bootstrap": bootstrap_p(diff_band),
+                      "draws": int(np.isfinite(diff_band).sum())})
+    diff_region = region[:, q, :, o] - region[:, q, :, i]
+    est_region_diff = region_means(point["age_slope"], regions, labels)
+    est_region_diff = est_region_diff[:, o] - est_region_diff[:, i]
+    p_diff = bootstrap_p(diff_region)
+    diff_df = pd.DataFrame({
+        "region": labels, "nodes": [int((regions == r).sum()) for r in labels],
+        "estimate": est_region_diff, "ci_low": np.nanquantile(diff_region, .025, axis=0),
+        "ci_high": np.nanquantile(diff_region, .975, axis=0),
+        "bootstrap_se": np.nanstd(diff_region, axis=0, ddof=1), "p_bootstrap": p_diff,
+        "q_fdr": bh(p_diff)})
+    diff_df["fdr_0.05"] = diff_df.q_fdr < .05
+    diff_df.to_csv(out / "age_slope_outer_minus_inner_regions.csv", index=False)
     bands_df = pd.DataFrame(band_rows)
     bands_df.to_csv(out / "band_summary.csv", index=False)
     regions_df = pd.DataFrame(region_rows)
@@ -290,7 +315,9 @@ def main():
         "inputs": [{"path": str(p), "sha256": base.sha256(p)} for p in dict.fromkeys(data["paths"])],
         "parameters": {"mode": args.mode, "draws": n_jobs * draws, "seed": SEED, "bandwidth_mm": BANDWIDTH,
                        "t_models": T_MODELS, "variance_correction": "none",
-                       "fdr_family": "68 DK regions x 3 depth bands, within each quantity (BH)",
+                       "fdr_family": "68 DK regions x 3 depth bands, within each quantity (BH); "
+                                     "outer-inner age-slope difference: 68 regions (BH)",
+                       "ci_condition": "all CIs conditional on the fixed 5 mm bandwidth",
                        "band_mean": "nodes equally weighted", "regions": len(labels)},
         **info,
         "environment": {p: version(p) for p in ("numpy", "pandas", "scipy", "nilearn", "matplotlib")},
