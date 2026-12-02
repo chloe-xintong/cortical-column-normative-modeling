@@ -236,3 +236,14 @@ Implementation notes (fixed before computing):
 - B1: Z from `outputs/task6/z_layer/z_M01u.npy`, rows with `z_scoring = older_cn_oof` (156); age bands by `age_at_scan` 50–59, 60–69, 70–78; coverage and tails pooled over participants × positions within each cell.
 - B2: T from `outputs/task6/t_layer/target_t_M01u.npy` (older CN). SD computed per position (node × depth) within age band after removing the age-band position mean; median and IQR over the positions of each depth band.
 - B3: per-position simple regression on age (with intercept); slopes per decade averaged over positions in the band; participant bootstrap 10,000 draws (seed 196) in each group. Comparator for the ratio and the 50% rule: older-CN log-MD residuals from the same M01u young-reference prediction (same units as the young residuals). The older-CN T-on-age slope is reported alongside, as specified.
+
+## R9 amendment R9-A1 (2026-12-02): fixed-fraction band shift replaces the 0.25 mm boundary shift
+
+Proposed before any depth-contrast value was computed. Trigger: the 1.0 mm length check of R9 1.4 dropped 629 nodes (13.9% of the mask, concentrated in thin cortex), against the requirement to use the same regions and participants. Supersedes R9 section 1.4 and the provisional-fallback line above. Full text (Chinese): `docs/depth_contrast_figure_instructions_zh.md`.
+
+1. Shifted-band condition: outer 25–40% (indices 5–8), inner 60–75% (indices 12–15). R unchanged (all 21 samples).
+2. No length check, no node dropped: all analyses use the 4,517-node mask (4,687 minus the 170 thickness-gap nodes). DK regions counted on this mask; regions with >= 5 nodes are analysed.
+3. Stored samples used directly (no interpolation or resampling).
+4. Δβ = β(shifted bands) − β(original bands), Models A and B separately, same bootstrap.
+5. The "provisional (fallback interpolation)" label is dropped.
+Figure: panel A shows the shifted bands instead of 0.25 mm dashed boundaries; panel D "β_shifted" means β with the shifted bands.
