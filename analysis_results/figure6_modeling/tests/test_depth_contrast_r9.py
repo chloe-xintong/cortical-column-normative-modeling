@@ -46,3 +46,9 @@ def test_bootstrap_beta_recovers_slope():
     boot = r9.bootstrap(fr, 200, 3)
     comp = r9.comparisons(point, boot).set_index("comparison")
     assert abs(comp.loc["delta_beta B (shifted - original)", "estimate"] - .01) < 1e-9
+
+
+def test_a1_shifted_bands():
+    p = np.arange(21, dtype=float)[None]
+    o, i, r = r9.contrast(p, r9.OUTER_SHIFT, r9.INNER_SHIFT)
+    assert o[0] == 6.5 and i[0] == 13.5 and r[0] == 10

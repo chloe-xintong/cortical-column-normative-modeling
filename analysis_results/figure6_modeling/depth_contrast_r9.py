@@ -1,7 +1,9 @@
 """R9 depth contrast (outer 20-35% minus inner 65-80%) and 0.25 mm boundary shift.
 
-Provisional run (2026-12-02): whole cortex only, boundary shift by linear
-interpolation between the stored 21 depth samples (R9 1.4 fallback).
+Amendment R9-A1 (2026-12-02) replaces the 0.25 mm boundary shift of R9 1.4:
+the "shifted" condition uses fixed-fraction bands from the stored samples
+(outer 25-40% = indices 5-8, inner 60-75% = 12-15); no length check, no node
+dropped (4,517-node mask). shift_profiles() is kept for the superseded route.
 
 Stages
   --stage mask     R9 Step 1: node mask (thickness gap in the frozen 186 cohort,
@@ -32,6 +34,8 @@ ROOT = base.REPO / "analysis_results/figure6_modeling/outputs"
 COLUMNS = Path("/mnt/newStor/paros/paros_WORK/xintong/results/fsaverage_result/columns")
 FROZEN = base.FIGURE6_ROOT / "frozen_cohort_manifest.csv"
 OUTER, INNER = (4, 5, 6, 7), (13, 14, 15, 16)
+OUTER_SHIFT, INNER_SHIFT = (5, 6, 7, 8), (12, 13, 14, 15)      # R9-A1
+STATUS = "R9-A1 (fixed-fraction band shift)"
 SHIFT_MM, MIN_LENGTH_MM, MIN_REGION_NODES = 0.25, 1.0, 5
 EXCLUDED_LABELS = {"unknown", "medialwall", "corpuscallosum", ""}
 SEED, DRAWS = 1969, 10_000
@@ -108,7 +112,7 @@ def stage_mask(out, smoke):
     short = (lengths < MIN_LENGTH_MM).any(axis=0)          # NaN lengths are not "short"
     excluded_label = np.isin(labels, list(EXCLUDED_LABELS))
     base_mask = ~gap & ~excluded_label
-    mask = base_mask & ~short
+    mask = base_mask                                    # R9-A1: length check reported only
     table = nodes[["node_index", "hemisphere", "ico_node_id", "fsaverage_vertex_id"]].assign(
         template_label_name=labels, thickness_gap_186=gap, excluded_label=excluded_label,
         min_length_mm=np.nanmin(lengths, axis=0), length_fail=short, in_mask=mask)
@@ -127,9 +131,8 @@ def stage_mask(out, smoke):
         ("ico4 nodes", len(nodes)),
         (f"thickness gap in frozen cohort (n = {n186})", int(gap.sum())),
         ("unknown / medial wall label (after thickness gap)", int((excluded_label & ~gap).sum())),
-        ("dropped by length check L < 1.0 mm (after the above)", int((short & base_mask).sum())),
+        ("length check L < 1.0 mm (reported only, R9-A1: not dropped)", int((short & base_mask).sum())),
         ("nodes in mask", int(mask.sum())),
-        ("length-check drop as % of pre-check mask", 100 * (short & base_mask).sum() / base_mask.sum()),
         ("DK bilateral regions", len(regions)),
         ("regions analysed (>= 5 nodes)", int(regions.analysed.sum())),
     ], columns=["item", "value"])
@@ -157,12 +160,12 @@ def shift_profiles(profiles, length, delta_mm=SHIFT_MM):
     return out
 
 
-def contrast(profiles, log=False):
+def contrast(profiles, outer_idx=OUTER, inner_idx=INNER):
     """Node-level outer, inner, ribbon means (..., nodes)."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
-        outer = profiles[..., list(OUTER)].mean(-1)
-        inner = profiles[..., list(INNER)].mean(-1)
+        outer = profiles[..., list(outer_idx)].mean(-1)
+        inner = profiles[..., list(inner_idx)].mean(-1)
         ribbon = profiles.mean(-1)
     return outer, inner, ribbon
 
@@ -306,13 +309,14 @@ def check_against_matrix(people, prof, nodes, mask):
 
 
 def whole_cortex(prof, length, thick):
-    shifted = shift_profiles(prof, length)
+    """R9-A1: both conditions from the stored samples; shifted = bands 5-8 / 12-15."""
     vals = {}
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
-        valid = np.isfinite(prof).all(-1) & np.isfinite(shifted).all(-1)
-        for b, p in (("original", prof), ("shifted", shifted)):
-            o, i, r = contrast(np.where(valid[..., None], p, np.nan))
+        valid = np.isfinite(prof).all(-1)
+        p = np.where(valid[..., None], prof, np.nan)
+        for b, (oi, ii) in (("original", (OUTER, INNER)), ("shifted", (OUTER_SHIFT, INNER_SHIFT))):
+            o, i, r = contrast(p, oi, ii)
             vals[b] = (np.nanmean(o, 1), np.nanmean(i, 1), np.nanmean(r, 1))
         th = np.nanmean(np.where(np.isfinite(thick), thick, np.nan), 1)
     return vals, th, valid
@@ -367,7 +371,7 @@ def stage_compute(out, smoke, draws):
                   ).to_csv(out / "participant_values.csv", index=False)
     boot.to_csv(out / "bootstrap_betas.csv.gz", index=False)
     for name, t in tables.items():
-        t.insert(0, "status", "provisional (fallback interpolation)")
+        t.insert(0, "status", STATUS)
         t.to_csv(out / f"{name}.csv", index=False)
     return tables, {"checks": check, "excluded_participants": excluded, "n": int(len(people)),
                     "n_young": int((~older).sum()), "n_older": int(older.sum()), "n_nodes": int(mask.sum()),
@@ -396,9 +400,9 @@ def main():
         "git_hash": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=base.REPO, text=True).strip(),
         "source_sha256": base.sha256(Path(__file__)),
         "config_sha256": hashlib.sha256(json.dumps(
-            [OUTER, INNER, SHIFT_MM, MIN_LENGTH_MM, MIN_REGION_NODES, SEED, DRAWS]).encode()).hexdigest(),
+            [OUTER, INNER, OUTER_SHIFT, INNER_SHIFT, MIN_REGION_NODES, SEED, DRAWS]).encode()).hexdigest(),
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"), "mode": args.mode,
-        "resampling": "fallback: linear interpolation between stored 21 samples (R9 1.4)",
+        "shift": "R9-A1: stored samples, shifted bands outer 5-8 / inner 12-15; no length check",
         "elapsed_seconds": time.time() - started, **extra,
     }
     base.write_json(meta_path, meta)
