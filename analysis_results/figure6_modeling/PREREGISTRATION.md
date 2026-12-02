@@ -270,3 +270,26 @@ Implementation details (fixed before computing):
 - Log-variance age term (Z1, Z2): two-stage. (1) OLS mean residuals r. (2) Per position, slope γ of log r² on centred (age/10); SE²(γ) = (π²/2)/Σ a_c². γ pooled with the 5 mm kernel by 1/SE². (3) Baseline variance at the training mean age s0² = Σ r² exp(−γ a_c)/(n − p), log s0² pooled exactly as the existing log variance (trigamma precision). Prediction σ²(age) = s0² exp(γ a_c), scale² = σ²(age)(1 + h). Z0 is the same code with γ = 0 and must reproduce task4.pool_with_weights.
 - MLL: participant mean over positions of the original-MD log density (log-scale t density − log scale − log MD), over positions valid for all three candidates; paired participant bootstrap (10,000, seed 196) of the difference vs Z0; 95% percentile CI. "Favourable" = higher MLL.
 - Calibration cells: V4-agebands criteria (coverage 93.5–97.0%, each tail 1.0–4.0%), 9 cells (3 age bands × outer 0–6 / middle 7–13 / inner 14–20).
+
+## PCA-N (2026-12-02): normative models in PCA space (written before any computation)
+
+任务原文（用户，2026-12-02）：
+
+基：取 37 名年轻 CN 的 log MD 剖面，每个节点减去该节点的年轻组均值，所有节点合并估计一个 21×21 的 PCA 基，保留前 3 个成分。报告这 3 个成分保留的方差比例。对年轻人做留一法打分时，基排除当前被试后重新估计。
+把所有人每个节点的剖面投影到基上，得到 3 个 PC 得分。
+在 PC 得分上拟合候选模型。M01u 的版本：性别 + 局部厚度，节点内中心化，截距不平滑，斜率和 log 方差用 5 mm 池化，预测 t 分布。对照版本：不池化；正态而非 t 分布。
+选择：比较年轻组留一法的 MLL（PC 得分空间，不需要 Jacobian），用被试配对 bootstrap 给出 CI；同时报告每个 PC 的 ±2 覆盖率和两侧尾部。
+老年组：用年轻参照计算 PC 层面的 T；Z 版本沿用 V4-Z 中选定的方差设定。按 V4 的标准，分年龄段 × PC 报告校准。
+同一节点 3 个 PC 残差之间的相关（年轻组），报告中位数和范围。
+投影残差：每人每节点计算 ‖x − PPᵀx‖²。报告年轻组的分布、老年 CN 中残差与年龄的关系（斜率和 CI），以及残差在节点和深度上的分布。
+不改动 M01u 的逐深度输出、R9 和 Fig 7。
+
+Implementation details (fixed before computing):
+- Profiles: log MD at the 4,687 nodes × 21 depths (same inputs as M01u); a node-profile with any invalid depth is missing. Basis: eigenvectors of the 21×21 covariance of young-mean-centred profiles pooled over all valid participant × node profiles (equal weight); top 3; sign fixed so each component's loadings sum to a positive value (if the sum is ~0, the largest-magnitude loading is positive). In LOO the node means and the basis both exclude the scored participant.
+- PC scores: projection of the uncentred log-MD profile onto the basis (the centring is absorbed by the per-node intercept).
+- Candidates (each PC modelled separately, centred per-node OLS on intercept + sex + local thickness): C1 = M01u-PCA (local intercept, slopes and log variance pooled with the 5 mm kernel, variance correction "none", predictive t df = n − p); C2 = C1 unpooled; C3 = C1 with a normal predictive (same location and scale, no t).
+- Young LOO MLL: participant mean over valid node × PC log densities; paired participant bootstrap (10,000, seed 196) of C2 − C1 and C3 − C1. Decision rule: keep C1 unless a contrast has a higher MLL with the 95% CI excluding 0, in which case the higher-MLL candidate is preferred (descriptive; does not change M01u depth-wise outputs).
+- Per-PC calibration (young LOO): ±2 coverage, upper and lower tails; z = predictive_z for t candidates, the standardised value for C3.
+- Older CN: T = C1 fitted on all 37 young (basis from all 37); per age band × PC mean and SD reported (descriptive). Z = the V4-Z selected variance setting applied to PC scores (raw scale, no Jacobian), V4-Z folds and 5 mm pooling; calibration by age band (50–59, 60–69, 70–78) × PC with the V4-agebands criteria.
+- Residual correlation: young LOO standardised residuals of C1; Pearson correlation across the 37 young per node for PC pairs (1,2), (1,3), (2,3); median and range over nodes.
+- Projection residual ‖x − PPᵀx‖² with x the young-mean-centred log-MD profile (young: LOO mean and basis; others: all-37 mean and basis). Reported: young distribution of the participant mean over nodes; older CN participant mean regressed on age (per decade, OLS HC3, 95% CI); distribution over nodes (quantiles of the participant-mean map) and over depths (mean squared residual per depth).
