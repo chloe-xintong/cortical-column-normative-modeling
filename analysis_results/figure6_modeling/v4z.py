@@ -97,11 +97,11 @@ def design(c, rows, candidate, knots):
 
 
 # ------------------------------------------------------------------ model
-def fit_candidate(y, x, age, weights, hetero):
+def fit_candidate(y, x, age, weights, hetero, scale="log"):
     """Pooled mean fit plus (optionally) a pooled log-variance age slope."""
-    fit = task4.fit_profiles(y, x, "log", centered=True)
+    fit = task4.fit_profiles(y, x, scale, centered=True)
     pooled = task4.pool_with_weights(fit, weights, False, "none")
-    ly = task4.transform_profiles(y, "log")
+    ly = task4.transform_profiles(y, scale)
     xc = x[:, :, None, :] - fit.center[None]
     resid = ly - np.einsum("snkp,nkp->snk", xc, fit.beta)
     m = np.isfinite(resid)
@@ -126,14 +126,14 @@ def fit_candidate(y, x, age, weights, hetero):
             "pooled_reference": pooled}
 
 
-def predict(model, y, x, age):
+def predict(model, y, x, age, scale="log"):
     loc, scale2, df = task4.predict_depths(model["fit"], x)
     scale2 = scale2 * np.exp(model["gamma"][None] * ((age / 10)[:, None, None] - model["abar"][None]))
-    ly = task4.transform_profiles(y, "log")
+    ly = task4.transform_profiles(y, scale)
     with np.errstate(divide="ignore", invalid="ignore"):
         stat = (ly - loc) / np.sqrt(scale2)
         z = base.predictive_z(stat, df)
-        logpdf = student_t.logpdf(stat, df) - 0.5 * np.log(scale2) - ly
+        logpdf = student_t.logpdf(stat, df) - 0.5 * np.log(scale2) - (ly if scale == "log" else 0)
     return z, logpdf
 
 
