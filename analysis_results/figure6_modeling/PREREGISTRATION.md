@@ -149,3 +149,90 @@ thickness： ico4 node 水平的 FreeSurfer thickness；协变量为 age + sex�
 - (c) 排除 D0029 和 D0267（P3、P4）。
 
 **sex code。** 确认 SUBJECT_SEX 1 = 男、2 = 女：在 DICOM PatientSex 为 M 或 F 的 244 人中，与 DICOM 一致的为 241 人（98.8%）。D0230、D0180、D0236 三人不一致，均以元数据 SUBJECT_SEX 为准。增加敏感性分析：年轻参考组排除 D0236。
+
+
+## R9 (2026-12-02): depth contrast (outer − inner) and boundary shift
+
+Disclosure: Design proposed by the advisor after seeing Figure 6; bands, regions, shift size and models were fixed before any depth-contrast value was computed.
+
+Source: `docs/depth_contrast_figure_instructions.md`, sections 1.1–1.7 verbatim below. Sections 1.8 (sensitivity) and 1.9 (relation to other tasks) are in the same file.
+
+2026-12-02 先运行全皮层与线性插值的备选重采样（R9 1.4 的 fallback），结果标为暂定；精确重采样完成后以其为准，两者都报告。
+
+### 1.1 Cohort
+- **Primary:** all CN in the current Figure 6 model (M01u), **193 participants** = 37 young CN (28–49) + 156 older CN (50–78), from `cohort_table.csv` of task 0. This gives the widest age range.
+- **Sensitivity (table only):** the 156 older CN (50–78), the age range of the Z layer and of Figure 7.
+- The frozen 186-person Warped M2 cohort is not used (superseded).
+- Use the same QC, coverage and MD processing as Figure 6 (Option 3 columns, 21 equidistant depth samples).
+- Sex coding: 1 = male, 2 = female (verified). Age in decades (age / 10).
+- All four model fits (2 models × 2 boundary conditions) and every region use **the same participants**. A participant missing any value needed by any fit is excluded from all fits, and the excluded participants are listed.
+
+### 1.2 Depth convention and bands
+- Columns are straight lines from the pial endpoint to the white endpoint (`03_column/build_template_columns.py`), sampled at fractions f = 0, 0.05, …, 1 (index k = 0…20; **0% = pial, 100% = white**). The spacing is equidistant, not equivolume.
+- **Outer band:** 20–35% depth = indices 4, 5, 6, 7 (mean of the 4 samples).
+- **Inner band:** 65–80% depth = indices 13, 14, 15, 16 (mean of the 4 samples).
+- The two bands mirror each other around mid-depth and both stay at least 20% away from each boundary.
+- **Depth contrast** C = mean MD(outer band) − mean MD(inner band), in raw MD units (×10⁻³ mm²/s). A positive age slope means MD rises faster with age in the outer band.
+- **Ribbon-mean MD** R = mean of all 21 samples (0–100%).
+
+### 1.3 Node mask and regions (fixed before results)
+- Nodes: the 4,687 ico4 analysis nodes, minus the 170 without complete thickness in the 186 cohort, minus any node that fails the boundary-shift length check (1.4). The **same node mask** is used for both boundary conditions and both models.
+- Regions: the **34 Desikan–Killiany cortical regions, combining both hemispheres** (each node's `template_label_name`), excluding unknown/medial wall. A region is analysed only if it has **≥ 5 valid nodes** after masking. The final list of regions and their node counts is written out and committed in step 1, before any outcome is computed.
+- **Whole cortex:** all valid nodes. This is the **primary estimand**. The regional estimates are secondary.
+- Aggregation: for each participant, compute C and R at every node, then average over nodes with equal node weight (ico4 nodes have approximately equal area). Thickness is the same node average of the local FreeSurfer thickness (`cortical_thickness` in the column files).
+
+### 1.4 Boundary shift
+- **Shift:** both boundaries move **0.25 mm toward the middle of the ribbon** (the pial boundary moves toward white matter, and the white boundary moves toward the pial surface). 0.25 mm is a quarter of the 1 mm voxel.
+- In fractions: for participant i and node v, δ = 0.25 / L_iv, where L_iv is that participant's `column_length` at v. Each original fraction f maps to f′ = δ + f·(1 − 2δ). The bands (20–35%, 65–80%) and the ribbon mean are recomputed at the mapped fractions, so the band positions are now relative to the shifted boundaries.
+- Length check: a node is dropped from the mask (for all analyses) if L_iv < 1.0 mm in any participant. The number of dropped nodes is reported.
+- Thickness covariate: unchanged (original FreeSurfer thickness).
+- Sampling at f′: **preferred** is exact resampling, i.e. build points pial·(1−f′) + white·f′, apply the existing T1→DWI transform, and sample MD trilinearly, exactly as in `04_profile_sampling/sample_template_columns.py`. **Fallback** (only if exact resampling is impractical; state which one was used): linear interpolation between the stored 21 samples along depth. Test for either route: at δ = 0 the code must reproduce the stored profiles (max relative difference < 1e-6).
+
+### 1.5 Models (OLS, HC3 robust standard errors, 95% CI)
+For the whole cortex and for each region separately:
+
+- **Model A:** C ~ age_decade + sex + thickness
+- **Model B:** C ~ age_decade + sex + thickness + R
+
+Continuous covariates are mean-centred. Report β_age per decade with 95% CI. Fit both models under both boundary conditions (original, shifted), giving 4 fits per region.
+
+### 1.6 Comparisons
+- **Effect of adjusting for ribbon MD:** β_A − β_B, with a 95% CI from a participant bootstrap (10,000 resamples, fixed seed; refit both models in each resample).
+- **Effect of the boundary shift:** Δβ = β_shifted − β_original for Model A and Model B separately, with the same participant bootstrap. Also report the change as a percentage of β_original.
+- **Regional:** Benjamini–Hochberg FDR across regions within each model and boundary condition. The figure shows estimates and CIs. FDR is used only to mark regions, not to select them.
+- **Interpretation (descriptive, fixed in advance):** the age association "persists after ribbon adjustment" if the whole-cortex Model B CI excludes 0 with the same sign as Model A. Boundary sensitivity is reported as Δβ and % change with CI; no pass/fail threshold.
+
+### 1.7 Diagnostics to report (not used for decisions)
+- Correlation between C and R, and the VIF of R in Model B (whole cortex and the regional range)
+- Correlation between age and R
+- Count of influential observations (Cook's distance > 4/n) for the whole-cortex fits; refit without them as a sensitivity line in the table only
+- Number of nodes and participants per region
+
+## V4-agebands (2026-12-02): M01u age-band check in older CN
+
+Source: `docs/today_r9_core_and_v4.md` part 2. Written before any of these quantities was computed. Uses existing M01u outputs only (no normative refit), except that the young LOO log-MD residuals for B3 are not stored and are recomputed (leave-one-out refits of M01u at the fixed 5 mm T-layer bandwidth).
+
+- 判断标准（在本次计算之前设定）：
+  - Z 层在每个年龄段 × 深度带内，±2 覆盖率介于 93.5% 和 97.0% 之间，并且上、下尾各自介于 1.0% 和 4.0% 之间，即判为“该段已校准”。目标值为 95.45%，每侧尾部 2.275%。
+  - 年轻组内的年龄斜率：如果任一深度带的平均斜率达到老年 CN 对应斜率的 50% 或以上，标记为“锚定存在偏差”，需要在文中讨论。
+
+**B1 Z 层的年龄段校准**
+- 使用 156 名老年 CN 的 Z 层 5 折 OOF 结果。
+- 按年龄段（50–59、60–69、70–78）× 深度带（外 0–6、中 7–13、内 14–20），汇总所有被试和节点，报告：±2 覆盖率、上尾比例、下尾比例、每格的被试数。
+- 另外报告每个年龄段的 Z 均值和标准差。
+
+**B2 T 层的尺度**
+- 使用老年 CN 的 T 值（相对 37 名年轻参照）。
+- 在每个年龄段内，对每个节点 × 深度带，先减去该年龄段内的节点均值，再计算标准差，并在节点间汇总（中位数和四分位距）。
+- 同时报告每个年龄段的 T 均值，按深度带分开（作为描述）。
+- 理想的标准差接近 1。如果随年龄段明显增大，说明方差随年龄变化。
+
+**B3 年轻参照组内的年龄斜率**
+- 37 名年轻 CN（28–49 岁）：对每个节点，用 M01u 的 LOO log MD 残差（不含年龄项）对年龄回归，按深度带汇总平均斜率（每 10 年），并用被试 bootstrap（10,000 次）给出 CI。
+- 老年 CN（156 人）：用同样的方法计算 T 对年龄的斜率，按深度带汇总，作为比较对象。
+- 两者放在同一张表中，并给出比值（年轻组斜率 ÷ 老年组斜率）。
+
+Implementation notes (fixed before computing):
+- B1: Z from `outputs/task6/z_layer/z_M01u.npy`, rows with `z_scoring = older_cn_oof` (156); age bands by `age_at_scan` 50–59, 60–69, 70–78; coverage and tails pooled over participants × positions within each cell.
+- B2: T from `outputs/task6/t_layer/target_t_M01u.npy` (older CN). SD computed per position (node × depth) within age band after removing the age-band position mean; median and IQR over the positions of each depth band.
+- B3: per-position simple regression on age (with intercept); slopes per decade averaged over positions in the band; participant bootstrap 10,000 draws (seed 196) in each group. Comparator for the ratio and the 50% rule: older-CN log-MD residuals from the same M01u young-reference prediction (same units as the young residuals). The older-CN T-on-age slope is reported alongside, as specified.
