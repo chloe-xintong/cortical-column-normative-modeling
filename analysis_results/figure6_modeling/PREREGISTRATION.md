@@ -247,3 +247,26 @@ Proposed before any depth-contrast value was computed. Trigger: the 1.0 mm lengt
 4. Δβ = β(shifted bands) − β(original bands), Models A and B separately, same bootstrap.
 5. The "provisional (fallback interpolation)" label is dropped.
 Figure: panel A shows the shifted bands instead of 0.25 mm dashed boundaries; panel D "β_shifted" means β with the shifted bands.
+
+## V4-Z (2026-12-02): Z-layer candidate models (written before any computation)
+
+任务原文（用户，2026-12-02）：
+
+拟合三个候选：
+Z0：现有模型，156 名老年 CN，log MD ~ 性别 + 厚度 + 年龄，方差恒定；
+Z1：同 Z0，但 log 方差加入线性年龄项；
+Z2：193 名 CN（28–78 岁），log MD ~ 性别 + 厚度 + 年龄的自然样条（df = 2），log 方差加入线性年龄项。
+其余设定与 M01u 相同：节点内中心化、截距不平滑、斜率和 log 方差用 5 mm 测地线核池化、预测 t 分布。
+用 5 折 OOF，各折按年龄段分层，所有候选使用相同的折。
+在 156 名老年 CN 上比较三者的样本外 MLL（原始 MD 尺度，含 Jacobian），做被试配对 bootstrap 10,000 次。
+按 V4-agebands 的标准，报告每个候选在 50–59、60–69、70–78 岁 × 外、中、内层的覆盖率和两侧尾部；Z2 额外报告 28–49 岁段（只作描述）。
+选择规则（计算前写定）：如果候选相对 Z0 的 MLL 差值 CI 不含 0 且方向有利，并且达标格数不少于 Z0，就采用该候选；若 Z1 和 Z2 都满足，选 MLL 更好的那个；否则保留 Z0。
+不改动 T 层、M01u 的其他输出，也不改动 Fig 7。
+
+Implementation details (fixed before computing):
+- Folds: one assignment for all 193 CN, seed 196, stratified by age band (28–49, 50–59, 60–69, 70–78), 5 folds. The older-CN test folds are identical for Z0, Z1, Z2. Z0/Z1 train on the older CN outside the test fold; Z2 trains on all 193 CN outside the test fold (young CN in other folds included). Young CN are scored only by Z2 (descriptive 28–49 cell).
+- All candidates: fixed 5 mm kernel (no inner bandwidth selection), centred per-position OLS for the mean, local intercept, slopes pooled by kernel × 1/SE², variance correction "none" (as the existing Z layer), predictive t with df = n − p and leverage from the OLS Gram matrix.
+- Age covariates: Z0/Z1 use (age − 60)/10. Z2 uses a natural cubic spline with df = 2 (basis x and one truncated-power term; knots at the minimum, median and maximum age of the 193 CN, fixed across folds), age in decades.
+- Log-variance age term (Z1, Z2): two-stage. (1) OLS mean residuals r. (2) Per position, slope γ of log r² on centred (age/10); SE²(γ) = (π²/2)/Σ a_c². γ pooled with the 5 mm kernel by 1/SE². (3) Baseline variance at the training mean age s0² = Σ r² exp(−γ a_c)/(n − p), log s0² pooled exactly as the existing log variance (trigamma precision). Prediction σ²(age) = s0² exp(γ a_c), scale² = σ²(age)(1 + h). Z0 is the same code with γ = 0 and must reproduce task4.pool_with_weights.
+- MLL: participant mean over positions of the original-MD log density (log-scale t density − log scale − log MD), over positions valid for all three candidates; paired participant bootstrap (10,000, seed 196) of the difference vs Z0; 95% percentile CI. "Favourable" = higher MLL.
+- Calibration cells: V4-agebands criteria (coverage 93.5–97.0%, each tail 1.0–4.0%), 9 cells (3 age bands × outer 0–6 / middle 7–13 / inner 14–20).
