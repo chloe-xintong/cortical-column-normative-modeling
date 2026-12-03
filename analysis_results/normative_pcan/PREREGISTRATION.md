@@ -34,6 +34,28 @@ The original R7 in `analysis_results/figure6_modeling/PREREGISTRATION.md` govern
 
 **B7.** Report without changing primary conclusion: PC-specific empirical thresholds from CN OOF Z; P2 with diagnosis; P2 in G with cognition; coverage ≥98%; original depth-wise M01u Z R7 result; protocol covariate; eddy QC covariate after array 373575 completes. **B8.** Exploratory estimates/CI only, no p: each PC burden, negative burden, projection-residual group and cognition associations, cognition domains. **B9.** Select cognition 10th/50th/90th percentile nearest participant in C plus lowest-cognition AD; break ties by ID. Plot PC1 and PC2 Z > 2 node-overlap fractions by CN/MCI/AD.
 
+Atlas stratification and clustering belong to A9/A10 for interpretation of aging, not to the clinical analyses.
+
 ## C and final protocol sensitivity
 
 Run B only after its user confirmation and committed registration. Report estimates and 95% CI; only the three primary p values and Holm values. Clinical outputs in new `clinical_Z/`, with README, commit hash, counts and deviations. After A and C, add binary P1/P2 protocol covariate to Z2 and both controls, excluding P3/P4 (one each), rerun B4/B5; for R9 depth contrast report model-B β/CI both with protocol and in P1 alone. Summarize final five-person PRE-NM task-2 median old/new outer-minus-inner difference in between-subject SD and age-effect-year units plus signed mean difference. These are supplementary only.
+
+## Amendment A9/A10 (2026-12-03; added after initial A0)
+
+This amendment extends A0 to A1–A10 and STOP A to A1–A10. It is being committed **after A8 point-estimate outputs were generated and inspected**. The whole-cortex 55–75-year A8 T-equivalent point estimates already seen are PC1 +0.347, PC2 +0.217 and PC3 +0.171. No A8 bootstrap replicate, regional inference, node map or A9 stratified result has yet been generated or viewed. A9's directional prediction was fixed after those A8 point estimates, so its status is prospective only with respect to the unrun A9 comparisons and bootstrap; it is not independent of all A8 information. No threshold, binning rule or interpretation rule below will be revised in response to A9 results. A10 is registered for completeness but **execution is deferred by the user's explicit instruction**.
+
+### A9: folding geometry and CSF change (main-text aging-mechanism analysis)
+
+Outcome is each node's A8 Δ for PC1–PC3 in young-SD T-equivalent units. Reuse the A8 stratified CN bootstrap replicates for intervals; do not generate an independent bootstrap. Predictors, fixed before A9 results, are: fsaverage template sulc and mean curvature sampled at the first 2,562 ico4 vertices per hemisphere with medial wall removed; and the per-node slope of outer-band (0–35% relative depth) FAST `pve_0` CSF fraction on age in all CN. Individual sulc is not used for stratification. Maintain the fixed Figure 6 node order and DK 68 labels.
+
+For each predictor, rank valid nodes and split into five equally populated quintiles, breaking ties by node index; report each bin's mean Δ and percentile 95% CI from the A8 replicates. Report Spearman correlations of Δ with each predictor, with percentile CI from the same A8 replicates and a two-sided spatial spin test using at least 1,000 Alexander-Bloch spherical rotations (seed 20261209), applying the same rotation to each predictor map and retaining the original Δ. Also calculate the correlations after subtracting the DK-region mean from both maps, using the same bootstrap and rotation procedure. Preserve hemisphere and cortical mask in the rotations; report valid-node counts and effective rotations.
+
+The directional prediction is **positive** correlation between PC2 Δ and CSF-increase slope. Sulc and curvature use two-sided tests with no predicted direction. The key estimate is PC2 Δ in the lowest-CSF-increase quintile: if its 95% CI excludes zero, report that the outer-direction effect remains where partial-volume change is smallest; if it includes zero, report that the evidence is concentrated where CSF increase is clearer. This is a spatial association, not a causal test or a direct separation of tissue and partial-volume effects. Compare descriptively with V2 simulation.
+
+### A10: cytoarchitectonic stratification and clustering (registered, execution deferred)
+
+When separately authorized to resume A10 after A8, sample group-template maps to the same ico4 nodes: von Economo–Koskinas cortical types (7 categories); Mesulam hierarchy (4 levels, skip with README explanation if no reliable fsaverage map); BigBrainWarp BigBrain microstructural profile covariance gradient G1; optionally group-template T1w/T2w intracortical myelin. Do not use participant maps. For each categorical class report mean A8 Δ and bootstrap CI using A8 replicates; spin categorical labels for between-class null distributions. For continuous maps report Spearman correlation, A8 bootstrap CI and spin p. Report estimates, CI and spin p without a multiple-testing family or causal claim.
+
+After atlas analysis, cluster each node's three-PC Δ vector by k-means for k=2–6, select k by silhouette coefficient and report adjusted Rand index against categorical A10 maps. Clustering is descriptive and receives no inferential test. The README must state that 1 mm DWI cannot resolve cortical layers and that relative depth does not map to cell layers identically across cortical types and folds; findings may be described as associations with cytoarchitecture only.
+
+Priority is A8 bootstrap and its required outputs first, then A9 using those replicates. A10 and the proposed IPBN section are not to be run now. IPBN requires separate preregistration and instruction after article section 6 is settled.
