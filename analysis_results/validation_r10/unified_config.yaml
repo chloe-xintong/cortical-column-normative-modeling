@@ -1,0 +1,32 @@
+# R10 task 1.2 unified configuration (fixed 2026-12-02, before any R10 result)
+version: r10_unified_2026-12-02
+cohort:
+  n: 193
+  definition: "37 young CN (28-49) + 156 older CN (50-78) of the M01u reference; list in analysis_results/figure6_modeling/outputs/depth_contrast_r9/participants.csv"
+  excluded_from_cn196: {D0271: "source image structural abnormality", D0285: "source image exclusion (D0271/D0285 rule)", D0343: "sex code 9 (invalid)"}
+md:
+  primary: log
+  sensitivity: raw
+cv:
+  outer_folds: 5
+  repeats: 20
+  inner_folds: 5
+  outer_seed: "20261202 + repeat"
+  inner_seed: "20261202 + 101 * repeat + outer_fold + 1"
+  same_splits_all_representations: true
+alpha:
+  log10_min: -3
+  log10_max: 3
+  count: 13          # half-decade steps
+  expansion: "if the inner-CV optimum is at an end of the current grid, extend that end by one decade (two half-decade points); at most two extensions per outer fold"
+covariates:
+  unpenalized: [intercept, sex, coverage_fraction]
+  method: training-fold residualization of features and age
+  protocol: "not in the primary analysis (A3); protocol_p2 added only as a sensitivity"
+missing: training-fold mean imputation (as Step 1 round 2)
+metrics:
+  primary: out-of-fold age delta_R2 vs the unpenalized covariate-only baseline
+  secondary: [MAE, pearson_r]
+inference:
+  aggregation: per-subject mean OOF squared loss over the 20 repeats
+  bootstrap: {unit: subject, repetitions: 10000, seed: 20261202, ci: percentile, p: one-sided tail}
