@@ -109,3 +109,22 @@ addback_sensitivity:
   - R9 whole-cortex models A and B
   interpretation: sensitivity only; source-image exclusions remain in all primary
     analyses
+task2:
+  sample_seed: 20261202
+  p2_cn_n: 5
+  age_tercile_allocation:
+  - 2
+  - 1
+  - 2
+  new_readout_seconds: 0.119063
+  reference_n: 194
+  reference_SD: sample SD (ddof=1) across 194 subjects at each ico4 node/depth, then
+    median across nodes at each depth
+  ratio: median absolute paired nodewise new-old MD change / median nodewise between-subject
+    SD for that depth
+  negligibility_ratio_strict_upper: 0.05
+  negligibility_nodewise_pearson_min: 0.99
+  sampler: original bbregister transform, Option3 ico4 column coordinates, order=1,
+    same original DWI reference grid
+  failure_rule: all 21 depths in all 5 subjects must meet both thresholds; do not
+    automatically reprocess all P2
