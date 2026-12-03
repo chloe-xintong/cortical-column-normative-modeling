@@ -293,3 +293,117 @@ Implementation details (fixed before computing):
 - Older CN: T = C1 fitted on all 37 young (basis from all 37); per age band × PC mean and SD reported (descriptive). Z = the V4-Z selected variance setting applied to PC scores (raw scale, no Jacobian), V4-Z folds and 5 mm pooling; calibration by age band (50–59, 60–69, 70–78) × PC with the V4-agebands criteria.
 - Residual correlation: young LOO standardised residuals of C1; Pearson correlation across the 37 young per node for PC pairs (1,2), (1,3), (2,3); median and range over nodes.
 - Projection residual ‖x − PPᵀx‖² with x the young-mean-centred log-MD profile (young: LOO mean and basis; others: all-37 mean and basis). Reported: young distribution of the participant mean over nodes; older CN participant mean regressed on age (per decade, OLS HC3, 95% CI); distribution over nodes (quantiles of the participant-mean map) and over depths (mean squared residual per depth).
+
+
+## R10 (2026-12-02 evening): key validations (v3)
+
+Source: `docs/key_validations_instructions_for_claude_code.md` (v3); tasks 1, 3, 4, 5, 7, 8 verbatim below. Task 2 is run by `spatial_scale_unified`; task 6 (V4) is complete (3b351b6).
+
+Disclosure: “Step 1 第一轮（21 层，MAE）、第二轮（ΔR²，38 项 Holm）以及旧 Figure 5 的 ico3/4/5 结果，都是在本注册之前看过的。`spatial_scale_unified` 中 log MD 前七个尺度的结果，以及 R9 全皮层（f8dabda）、V4（3b351b6）和 PCA-N（1c31aa8）的结果，也在本注册之前看过。R10 的设计在计算任何新结果之前固定。Figure 6 和 Figure 7（Warped M2 版）的结果在模型选择之前已被查看。”
+
+Note: task 1.2 "α 网格初始为 10⁻³–10³（13 个值）" is written verbatim; 10⁻³–10³ in half-decade steps gives 13 values.
+
+### 任务 1　统一设定与队列核对（V11）
+
+**1.1 队列核对**
+- 列出 193 人（M01u、R9、V4、PCA-N）与 196 人（Step 1、旧 Fig 5、`spatial_scale_unified`）的差异：多出或缺少哪些 ID，以及各自的原因（覆盖率、协变量缺失、质控）。
+- 建议统一为 193 人。如果差异来自合理的纳入规则，先报告，不要自行决定。
+
+**1.2 统一配置文件**：写成 `validation_r10/unified_config.yaml`，后续任务都读取这个文件。
+- MD 输入：log MD 为主分析，原始 MD 只作敏感性分析。
+- 交叉验证：外层 5 折 × 20 次重复，内层 5 折选择 α。α 网格初始为 10⁻³–10³（13 个值）；如果最优值落在端点，向外扩展一个数量级，最多扩展两次。所有表征使用相同的折和种子。
+- 协变量：性别、覆盖率，作为不惩罚项（通过残差化实现）。协议**不进**主分析（A3），加入协议的版本只作敏感性分析。
+- 缺失值：在训练折内填补，方法与 Step 1 第二轮相同。
+- 指标：年龄的样本外 ΔR² 为主，MAE 和 r 为辅。
+- 推断：每个被试先对 20 次重复的 OOF 平方损失取平均，再做 10,000 次配对 bootstrap（固定种子），给出 percentile CI 和单侧尾概率 p。
+
+**1.3 回归测试**：用统一配置重跑 Step 1 第二轮的区域均值、完整列和 PCA-3，报告与已有结果的差别，逐项说明原因。
+
+**STOP 1**
+
+### 任务 3　厚度与 column 增益（N1）
+
+**3a**：导出 Step 1 第二轮厚度敏感性分析（全局厚度）的全部配对结果，包括相对区域均值和相对区域 profile。
+
+**3b 局部厚度调整**（统一配置）：
+- 列表征：在每个训练折内，把每个节点、每个深度的特征对该节点的局部厚度做回归，取残差；验证折使用训练折估计的系数。
+- 区域表征：用区域平均厚度做同样的处理。
+- 表征：区域均值、区域 profile、Schaefer 400 profile、列均值、完整列、PCA-3（PCA 在残差上估计）。
+- 报告各表征相对区域均值、相对区域 profile 的配对差值，与未调整厚度的结果并列。
+
+**3c**：
+- 只用厚度：ico4 节点厚度，以及 DK 区域平均厚度。
+- 厚度加 MD：ico4 节点厚度 + 列均值。
+- 报告 ΔR²，以及“列均值 + 厚度”相对只用厚度的增量。
+
+**事先写定的解释**：调整局部厚度后，如果列均值相对区域均值的增益（主分析为 +0.089）的 CI 下限仍大于 0，写“column 增益不能由局部厚度解释”；否则写“column 增益与局部厚度大部分重叠”。
+
+### 任务 4　阴性结果的信息量（V8）
+
+对下列比较，报告点估计、90% CI、最小可检测效应 MDE ≈ (z₀.₉₅ + z₀.₈₀) × bootstrap SE，以及这个 90% CI 能排除的最小等价界：
+1. 列均值 − 区域 profile（主分析，以及调整全局厚度、局部厚度后）
+2. PCA-3 − 区域 profile（同上三种情况）
+3. R-contrast − 区域均值
+4. ico5 − ico4、Schaefer 400 − ico4（取自 `spatial_scale_unified`）
+
+这些都只作描述。
+
+**STOP 2**
+
+### 任务 5　部分容积正向模拟与 CSF（V2、V2b）　【最优先】
+
+**依赖**：FAST 的 `pve_0/1/2` 已经生成并通过质控；被试的 DWI json 文件。
+
+**5.0 采集参数**：从 json 读出采集矩阵、重建矩阵、FOV、层厚和层间距，按协议列出。说明 1 mm 是怎么来的：扫描仪零填充，还是图像域插值。
+
+**5.1 正向模拟（V2）**：每个被试单独模拟，使用其真实几何。
+1. 在 T1 网格上，用该被试的 FAST 部分容积图构造信号：S/S₀ = f_GM·exp(−b·D_GM) + f_WM·exp(−b·D_WM) + f_CSF·exp(−b·D_CSF)，b = 800。
+   - 组织参数对所有被试固定，**不随年龄变化**：
+     - D_GM：年轻组（37 人）全皮层中层（深度 8–12）log MD 均值的指数；
+     - D_WM：年轻组白质 MD 的中位数；
+     - D_CSF：年轻组脑室 MD 的中位数，或固定为 3.0×10⁻³ mm²/s，两种都报告。
+2. 先降到实际采集分辨率（体素块平均），再按扫描仪的方式插值回 1 mm 网格。零填充用傅里叶零填充来近似。
+3. MD_sim = −ln(S/S₀)/b。用现有的 bbregister 变换和 `sample_template_columns.py` 的采样方式（`order=1`），沿同一组 column 采样 21 层。
+4. 在 MD_sim 上按 **R9 + 修正 A1** 计算：4,517 个节点；原始带为 20–35% 和 65–80%，移动后为 25–40% 和 60–75%；模型 A 和模型 B；193 人。得到全皮层和 DK 34 区的 β_age,sim。
+5. **PC3 与投影残差**：把 MD_sim 投影到 PCA-N 的基上，计算老年 CN 中 PC1、PC2、PC3 的 T 均值随年龄段的变化，以及投影残差 ‖x − PPᵀx‖² 的年龄斜率，并与 PCA-N 的观测值并列。
+- **测试**：令 f_CSF = f_WM = 0 时，β_age,sim 应为 0（容差 1e-8）。
+
+**事先写定的解释**：
+- 报告 β_obs / β_sim 及其 bootstrap CI。
+- 如果 β_obs 的 CI 与 β_sim 的 CI 重叠，写“与部分容积可解释的幅度一致”，不声称是组织变化。
+- 如果 β_obs 明显大于 β_sim，写“超过部分容积单独可解释的幅度”。
+- PC3 和投影残差采用同样的写法：如果模拟能复现观测到的年龄趋势，就把它解释为部分容积的特征。
+
+**5.2 CSF 协变量（V2b）**：
+- 从 DWI 网格上的 CSF 比例图（**不乘脑掩膜**）采样，得到节点 × 深度的 CSF 比例，采样方式与 MD 相同。
+- 在 R9 的模型 A 和模型 B 中，分别加入外层带和内层带的平均 CSF 比例，报告 β_age 的变化。
+- 区域水平：各区域外减内对比的年龄斜率，与该区域外层 CSF 比例的年龄斜率之间的相关，并做 spin test。
+
+**STOP 3**
+
+### 任务 7　脑区内结构的可靠性（N2）
+
+**数据**：156 名老年 CN。主分析用年龄斜率图：每个节点 × 深度带上，log MD 对年龄的斜率，调整性别和局部厚度。平均 T 图作为第二个版本。
+
+**避免假的可重复性**：
+- 年龄斜率版本不使用年轻参考组。
+- T 版本把年轻参考组也随机分成两半，每一半老年人只用对应那一半年轻人作参考。
+
+**步骤**（随机分半 1,000 次，固定种子）：
+1. 每一半各自计算节点图，外、中、内三个深度带分别计算。
+2. 每张图减去所在 DK 区域的均值，得到脑区内残差图。
+3. 计算两半残差图之间的跨节点 Pearson 相关，报告中位数和 2.5–97.5% 分位数；同时按区域分别报告。
+4. 噪声校正后的脑区内方差比例 = 两半残差图的协方差 ÷ 总方差。
+5. 把残差图依次对节点的平均 sulc、curv、局部厚度和外层 CSF 比例（来自任务 5）做回归，取残差后重复第 3–4 步。
+6. 用 Schaefer 400 的区域均值代替 DK 均值，重复第 2–4 步。
+7. null：在其中一半里打乱年龄（T 版本中打乱被试标签），重复 1,000 次。
+
+**事先写定的解释**：如果第 3 步中位数相关的 2.5% 分位数 > 0，并且高于 null 分布的 95% 分位数，写“脑区内结构可重复”。第 5、6 步只作描述。
+
+### 任务 8　配准误差（V10）
+
+1. 排除 bbregister 代价最高的 10% 被试，重跑两项：R9 模型 A（全皮层，原始带，4,517 个节点）；统一配置下列均值相对区域均值的比较。
+2. 把所有采样点沿 column 方向整体平移 +0.5 mm 和 −0.5 mm（朝软膜为负），重新采样 MD，计算 R9 的外减内对比和模型 A 的 β_age。
+- **测试**：平移量为 0 时，必须重现已存储的 profile（最大相对差 < 1e-6）。
+
+**STOP 4**
