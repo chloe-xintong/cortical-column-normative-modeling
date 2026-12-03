@@ -46,7 +46,8 @@ def main():
     old = pd.read_csv(Path("analysis_results/figure6_modeling/outputs/fig7_r7/primary_results.csv"))
     old["analysis"] = "S5 original M01u Z R7 continuity"
     sens.append(old)
-    pd.concat(sens, ignore_index=True).to_csv(OUT / "sensitivity_results_partial.csv", index=False)
+    pd.concat(sens, ignore_index=True).drop(columns=["p_value", "p_holm"], errors="ignore").to_csv(
+        OUT / "sensitivity_results_partial.csv", index=False)
     # Exploratory PC-wise positive/negative and two-sided burdens. No p-values.
     exp = []
     for j in range(3):

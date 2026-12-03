@@ -81,7 +81,7 @@ def main():
     pd.DataFrame(fig7_r7.flatten(result, "primary")).to_csv(OUT / "primary_results.csv", index=False)
     fig7_r7.median_difference(frame, "burden", np.random.default_rng(20261203)).to_csv(
         OUT / "primary_median_differences.csv", index=False)
-    pd.DataFrame(fig7_r7.flatten(fig7_r7.all_tests(frame, "pc2_positive"), "secondary PC2 positive")).to_csv(
+    pd.DataFrame(fig7_r7.flatten(fig7_r7.all_tests(frame, "pc2_positive"), "secondary PC2 positive")).drop(columns=["p_value"]).to_csv(
         OUT / "secondary_pc2_positive.csv", index=False)
     (OUT / "run_metadata.json").write_text(json.dumps({"preregistration_commit": "6777b20", "n_reference": 193,
           "n_young": 37, "n_older_cn": 156, "n_G": 177, "n_C": 217, "pc2_flipped": True,
