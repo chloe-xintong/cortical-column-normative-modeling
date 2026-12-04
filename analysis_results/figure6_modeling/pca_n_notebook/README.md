@@ -2,7 +2,7 @@
 
 Open `PCA_N_model.ipynb` from the repository root and run top to bottom. It reads frozen PCA-N outputs and new NM-PCA point estimates without modifying either source. The first code cell verifies the frozen PC2 loading orientation and checks that old negative PC2 T values match the new positive values after multiplication by −1. It aborts before plotting if the check fails. All new plots state that positive PC2 means outer MD exceeds inner MD.
 
-Figures are exported into `figures/` with names `S{section}_{original-or-NEW}_{shortname}.png`; `figure_manifest.csv` records whether each is `最终` or `初步`. Every brain map uses fsaverage inflated surfaces with left/right lateral and medial views. Signed PC score, T, and Δ maps use `coolwarm` consistently; projection residual uses `magma`, and calibration coverage uses `viridis`.
+Figures are exported into `figures/` with names `S{section}_{original-or-NEW}_{shortname}.png`; `figure_manifest.csv` records whether each is `FINAL` or `PRELIMINARY`. Every brain map uses fsaverage inflated surfaces with left/right lateral and medial views. Signed PC score, T, and Δ maps use `coolwarm` consistently; projection residual uses `magma`, and calibration coverage uses `viridis`.
 
 Implemented from available results: A1–A2, B1, C1–C3, D1–D2 point estimates, D4 mean curves, and D7 point Δ maps. C2 recomputes young-CN LOO z once and caches `young_loo_z.npy` locally because the frozen PCA-N run saved only the calibration summary. These figures are status-labelled; point estimates have no bootstrap intervals.
 
