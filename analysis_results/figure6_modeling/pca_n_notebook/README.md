@@ -10,4 +10,6 @@ Deferred inside the notebook, with explicit dependencies: A3 (N1 thickness metho
 
 `PCA_N_model.executed.ipynb` is the validated run (25 cells, no execution errors). Each plotting cell both saves its PNG and displays it inline, so the executed notebook opens with figures visible. The 10 exported PNGs and `figure_manifest.csv` are committed even though the repository normally ignores `figures/`; the 4 MB `young_loo_z.npy` cache is local only and is regenerated when absent.
 
+The A10 availability cell uses Python's `os.walk` and skips inaccessible directories; it does not launch `rg` or any other external command. This keeps the notebook runnable in kernels where subprocess execution is restricted.
+
 To execute with a Jupyter kernel in this environment, set `JUPYTER_CONFIG_DIR`, `JUPYTER_DATA_DIR`, `JUPYTER_RUNTIME_DIR`, `MPLCONFIGDIR` and `XDG_CACHE_HOME` to writable paths under `/tmp`. Kernel startup needs local socket access.
