@@ -8,6 +8,6 @@ Implemented from available results: A1–A2, B1, C1–C3, D1–D2 point estimate
 
 Deferred inside the notebook, with explicit dependencies: A3 (N1 thickness method), A4 (unified task-3 rerun plus N1), C4 (PCA-N versus M01u supplementary comparison; raw MLL across 3 PC versus 21 depths is not directly comparable), C5 (region choice and predictive centiles), D3/D5/D6 (A3/A8 bootstrap and region inference), D8 (full direction check), and D9 (A9 after A8 bootstrap). D10 performs a local atlas availability check only; no atlas was found in the repository, and full A10 execution remains deferred. The proposed IPBN section is outside this notebook.
 
-`PCA_N_model.executed.ipynb` is the validated run (25 cells, no execution errors). The 10 exported PNGs and `figure_manifest.csv` are committed even though the repository normally ignores `figures/`; the 4 MB `young_loo_z.npy` cache is local only and is regenerated when absent.
+`PCA_N_model.executed.ipynb` is the validated run (25 cells, no execution errors). Each plotting cell both saves its PNG and displays it inline, so the executed notebook opens with figures visible. The 10 exported PNGs and `figure_manifest.csv` are committed even though the repository normally ignores `figures/`; the 4 MB `young_loo_z.npy` cache is local only and is regenerated when absent.
 
 To execute with a Jupyter kernel in this environment, set `JUPYTER_CONFIG_DIR`, `JUPYTER_DATA_DIR`, `JUPYTER_RUNTIME_DIR`, `MPLCONFIGDIR` and `XDG_CACHE_HOME` to writable paths under `/tmp`. Kernel startup needs local socket access.
