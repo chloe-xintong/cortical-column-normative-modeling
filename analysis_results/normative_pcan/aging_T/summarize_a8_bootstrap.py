@@ -28,6 +28,8 @@ def main() -> None:
     names = ages = None
     sd_fallback_cells = 0
     sd_fallback_draws = 0
+    delta_fallback_cells = 0
+    delta_fallback_draws = 0
     for i, path in enumerate(paths):
         with np.load(path) as data:
             if int(data["draw"]) != i:
@@ -39,6 +41,9 @@ def main() -> None:
             fallback = int(data["n_sd_fallback"]) if "n_sd_fallback" in data else 0
             sd_fallback_cells += fallback
             sd_fallback_draws += int(fallback > 0)
+            delta_fallback = int(data["n_delta_fallback"]) if "n_delta_fallback" in data else 0
+            delta_fallback_cells += delta_fallback
+            delta_fallback_draws += int(delta_fallback > 0)
             if i == 0:
                 names, ages = data["region_names"].copy(), data["ages"].copy()
             elif not (np.array_equal(names, data["region_names"]) and
@@ -107,6 +112,8 @@ def main() -> None:
         "sd_fallback_amendment": "A8_BOOTSTRAP_SD_AMENDMENT_2026-12-05.md",
         "n_draws_with_original_young_sd_fallback": sd_fallback_draws,
         "n_node_pc_cells_with_original_young_sd_fallback": sd_fallback_cells,
+        "n_draws_with_full_CN_delta_fallback": delta_fallback_draws,
+        "n_node_pc_cells_with_full_CN_delta_fallback": delta_fallback_cells,
     }, indent=2) + "\n")
     print("A8 bootstrap summary complete", flush=True)
 

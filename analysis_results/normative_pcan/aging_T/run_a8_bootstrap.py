@@ -86,6 +86,14 @@ def replicate(draw: int) -> Path:
     delta = means[i75] - means[i55]
     with np.errstate(divide="ignore", invalid="ignore"):
         delta_teq = delta / sd_young
+    bad_delta = ~np.isfinite(delta_teq)
+    n_delta_fallback = int(bad_delta.sum())
+    if n_delta_fallback:
+        point = pd.read_csv(ROOT / "a8_node_delta_point.csv")
+        point_teq = point[[f"PC{j}_delta_T_equivalent" for j in range(1, 4)]].to_numpy()
+        if point_teq.shape != delta_teq.shape or not np.isfinite(point_teq[bad_delta]).all():
+            raise RuntimeError("Full-CN A8 point fallback is invalid")
+        delta_teq[bad_delta] = point_teq[bad_delta]
     if not np.isfinite(delta_teq).all():
         raise RuntimeError("Nonfinite A8 T-equivalent delta")
 
@@ -102,6 +110,7 @@ def replicate(draw: int) -> Path:
                         for label in unique])
     temp = OUT / f"draw_{draw:04d}.tmp.npz"
     np.savez_compressed(temp, draw=draw, n_sd_fallback=n_sd_fallback,
+                        n_delta_fallback=n_delta_fallback,
                         delta_teq=delta_teq.astype("f4"),
                         region_teq=regions.astype("f4"), region_names=np.array(unique),
                         ages=ages.astype("f4"), trajectory=trajectory.astype("f4"),

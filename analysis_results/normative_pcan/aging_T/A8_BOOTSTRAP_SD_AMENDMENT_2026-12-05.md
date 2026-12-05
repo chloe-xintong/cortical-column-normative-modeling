@@ -16,3 +16,16 @@ conditional on the original young sample; their count must be reported with
 the final inference. This amendment was made after inspecting failure logs and
 the 1,702 successfully written draw files, so it is a post-failure numerical
 repair and must not be described as preregistered.
+
+## Second numerical repair after the first rerun
+
+The first repair recovered 255 additional files, leaving 43 missing. Inspection
+of draws 13 and 20 showed a finite young SD but a nonfinite Z2 predicted mean
+at node 3537, where the bootstrap sample lacked enough distinct valid data
+for that node's fit. For any node/PC cell with nonfinite model delta after the
+registered refit, substitute the original full-CN A8 point delta in T-equivalent
+units for that cell. Do not substitute any other cell. Count and report all
+substituted cells and draws. This keeps 2,000 fixed-seed draws and the original
+fits everywhere they are defined. It conditions the rare undefined cells on
+the full sample and may narrow their intervals. This repair was specified
+after reviewing the first rerun failures and is not preregistered.

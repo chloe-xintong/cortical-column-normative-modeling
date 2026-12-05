@@ -448,7 +448,8 @@ def main() -> None:
     colors = plt.get_cmap("cividis")(np.linspace(.15, .85, final.psf_fwhm_mm.nunique()))
     color_by_fwhm = dict(zip(sorted(final.psf_fwhm_mm.unique()), colors))
     line_styles = ("-", "--", "-.", ":")
-    style_by_fwhm = dict(zip(sorted(final.psf_fwhm_mm.unique()), line_styles))
+    style_by_fwhm = {fwhm: line_styles[i % len(line_styles)]
+                     for i, fwhm in enumerate(sorted(final.psf_fwhm_mm.unique()))}
     fig, (top, bottom) = plt.subplots(
         2, 1, figsize=(FIGURE_WIDTH_IN, 5.4), sharex=True,
         gridspec_kw={"height_ratios": [2, 1], "hspace": .12},
