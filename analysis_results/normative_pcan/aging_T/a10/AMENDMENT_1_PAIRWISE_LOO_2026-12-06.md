@@ -24,3 +24,25 @@ family, its tests and its q values are unchanged. Both analyses are labelled pos
 Legend moved outside the data; von Economo y order agranular → frontal → parietal → polar → granular; Mesulam order
 idiotypic → unimodal → heteromodal → paralimbic; omnibus spin p shown per panel; caption states that error bars are
 95% percentile CIs from 2,000 subject bootstrap draws.
+
+## Results (run after this record was committed as 4ecf928; `scripts/run_amendment1.py`)
+Files: `amendment1_pairwise_spin.csv`, `amendment1_dk_loo.csv`.
+
+**Pairwise (q = BH within 32).** Every bootstrap CI that excludes 0 does not make a spin-significant difference:
+participant uncertainty is small and spatial autocorrelation dominates.
+- q < 0.05: node frontal vs granular (Δ −0.061, p 0.002, q 0.032); node idiotypic vs paralimbic (0.088, p 0.001,
+  q 0.032); DK idiotypic vs paralimbic (0.109, p 0.003, q 0.032).
+- q 0.05–0.10: node agranular vs granular, granular vs parietal, heteromodal vs idiotypic, idiotypic vs unimodal
+  (q 0.055); DK idiotypic vs unimodal (q 0.092).
+- All other pairs have q > 0.10, including every von Economo pair at DK level (smallest q 0.125).
+
+**DK leave-one-out (layer-IV ρ, reported ρ 0.511, p 0.034).** ρ range 0.489–0.555, and no single region drives the
+correlation. The highest layer-IV point (0.30) is rh_pericalcarine; dropping it gives ρ 0.489, p 0.047. Spin p over
+all 68 drops ranges 0.017–0.052; it is > 0.05 only when rh_lingual is dropped (0.052). The five largest ρ decreases
+are all occipital visual regions (pericalcarine, lingual, cuneus). The DK association is therefore stable in size but
+borderline in spatial significance, carried by the visual cortex as a group rather than by one point.
+
+**Figure** `FigS_A10_baseline` redrawn as specified above.
+Caption: Error bars are 95% percentile CIs from 2,000 subject bootstrap draws of the 37 young participants, so they
+reflect participant uncertainty only. Spatial inference uses the omnibus spin tests in the panel titles (1,000
+rotations) and post hoc pairwise spin tests (`amendment1_pairwise_spin.csv`).
