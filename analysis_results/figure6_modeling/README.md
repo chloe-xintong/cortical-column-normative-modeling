@@ -1,5 +1,15 @@
 # Figure 6 modeling
 
+The spatial pooling bandwidth is measured along the retained-node graph built
+from `fsaverage4` white-surface coordinates. Graph edges have Euclidean lengths
+in white-surface millimetres, and shortest paths define the geodesic distance.
+Thus the selected 5 mm is a Gaussian kernel bandwidth on `fsaverage4` white,
+not a sphere or individual-surface distance. Kernel weights are truncated at
+three bandwidths. For comparison, the Figure 5 patch geometry is measured on
+the full-resolution `fsaverage` white mesh; its reported 2.8 mm is a patch
+radius summary, not a Gaussian bandwidth. The 3.9 mm sphere measurement should
+not be compared with the white-surface 5 mm bandwidth.
+
 ## Preregistration and interim analysis
 
 The A versus D interim result was exploratory and was viewed before the formal
