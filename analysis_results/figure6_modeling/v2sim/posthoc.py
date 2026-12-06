@@ -286,9 +286,52 @@ def stage_ef():
     print(pd.DataFrame(out).round(4).to_string())
 
 
+def stage_g():
+    """g (V2_POSTHOC addendum 2): young-CN PCA basis on depths 4-16 (log MD, node-wise young-mean centring, as PCA-N,
+    4,687 nodes); E1-style depth-slope vectors of (a) on 4-16, log scale, projected; paired bootstrap of sim/obs."""
+    c_full = load_c()
+    ly = task4.transform_profiles(c_full['y'], 'log')[..., 4:17]
+    young = ~c_full['older']
+    Pg, ev = pca_n.pca_basis(ly[young] - pca_n.node_mean(ly[young]))
+    Pg = Pg[:, :3].copy()
+    if Pg[:4, 1].mean() < Pg[-4:, 1].mean():          # PC2 positive = outer higher
+        Pg[:, 1] *= -1
+    if Pg[[0, -1], 2].mean() < Pg[5:8, 2].mean():      # PC3 positive = ends higher than middle
+        Pg[:, 2] *= -1
+    depth = np.arange(4, 17)
+    pd.DataFrame({'depth_index': depth, 'depth_fraction': depth / 20, **{f'PC{j+1}': Pg[:, j] for j in range(3)}}).to_csv(
+        PH / 'g_middepth_basis_loadings.csv', index=False)
+    pd.DataFrame({'component': np.arange(1, len(ev) + 1), 'variance_fraction': ev}).to_csv(PH / 'g_middepth_variance.csv', index=False)
+    c, keep, Pa, obs, sim = data()
+    n = len(c['ids'])
+    idx = np.random.default_rng(r9.SEED).integers(n, size=(r9.DRAWS, n))
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', RuntimeWarning)
+        comp = np.isfinite(obs).all(-1)
+        mo = np.nanmean(np.where(comp[..., None], obs, np.nan), 1)
+        ms = np.nanmean(np.where(comp[..., None], sim, np.nan), 1)
+    scale = mo.mean(0)
+    f = pd.DataFrame({'age_decade': c['age'] / 10, 'sex': c['sex'], 'thickness': c['r9_thickness']})
+    x = r9.design(f, 'A').to_numpy()
+    def proj(i):
+        bo = (np.linalg.lstsq(x[i], mo[i], rcond=None)[0][1] / scale)[4:17]
+        bs = (np.linalg.lstsq(x[i], ms[i], rcond=None)[0][1] / scale)[4:17]
+        return bo @ Pg, bs @ Pg
+    po, ps = proj(np.arange(n))
+    boot = np.array([np.concatenate(proj(i)) for i in idx])
+    bo_, bs_ = boot[:, :3], boot[:, 3:]
+    rows = [dict(pc=j + 1, variance_fraction=ev[j], obs=po[j], obs_ci_low=np.quantile(bo_[:, j], .025), obs_ci_high=np.quantile(bo_[:, j], .975),
+                 sim=ps[j], sim_ci_low=np.quantile(bs_[:, j], .025), sim_ci_high=np.quantile(bs_[:, j], .975),
+                 ratio_sim_over_obs=ps[j] / po[j], ratio_ci_low=np.quantile(bs_[:, j] / bo_[:, j], .025),
+                 ratio_ci_high=np.quantile(bs_[:, j] / bo_[:, j], .975)) for j in range(3)]
+    pd.DataFrame(rows).to_csv(PH / 'g_middepth_projection.csv', index=False)
+    print(pd.DataFrame({'depth': depth / 20, 'PC1': Pg[:, 0], 'PC2': Pg[:, 1], 'PC3': Pg[:, 2]}).round(3).to_string())
+    print(pd.DataFrame(rows).round(4).to_string())
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
-    ap.add_argument('--stage', choices=['abc', 'draw', 'd', 'ef'], required=True)
+    ap.add_argument('--stage', choices=['abc', 'draw', 'd', 'ef', 'g'], required=True)
     ap.add_argument('--draw', type=int)
     a = ap.parse_args()
-    {'abc': stage_abc, 'd': stage_d, 'ef': stage_ef}.get(a.stage, lambda: stage_draw(a.draw))()
+    {'abc': stage_abc, 'd': stage_d, 'ef': stage_ef, 'g': stage_g}.get(a.stage, lambda: stage_draw(a.draw))()
