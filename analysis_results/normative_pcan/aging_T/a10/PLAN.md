@@ -66,3 +66,8 @@ Presentation update to `FigS_A10_baseline`: put the hemisphere/level legend outs
 - **Use of the 10,000-rotation results (added before any 10,000-rotation result was viewed):**
   1. q: re-run tests (4 primary, 10 sensitivity) use the 10,000-rotation p; all other tests keep their 1,000-rotation p (all ≥ 0.01, where 1,000 rotations give enough resolution). BH is then recomputed over the complete family (64 primary / 152 sensitivity).
   2. Conclusion hierarchy: the prespecified conclusions rest on the 1,000-rotation p and `q_BH_64` / `q_BH_sensitivity152`. The 10,000-rotation results are labelled a post hoc, higher-resolution permutation check and reported alongside, without replacing the original results. If a test reaches q < 0.05 only there, it is written as "reached q < 0.05 under a higher-resolution permutation test" and is not promoted to a primary conclusion.
+- **Result (run after 66e41cd; `scripts/run_amendment3.py`, tables in `AMENDMENT_3_RESULTS.md`):** for every re-run test, rotations 0–999 reproduced the original p and estimate (asserted).
+  - Primary family: Step-2 young depth contrast, Mesulam omnibus, reaches q < 0.05 under the higher-resolution permutation test at node level (p 0.0002, q 0.0096) and DK level (p 0.0003, q 0.0096).
+  - The other two re-run primary tests stay above 0.05: Step-2 DK Fig 3 gradient × Mesulam q 0.051; Step-3 DK PC2 Δ × layer-IV partial ρ q 0.094.
+  - Sensitivity family: 4 tests reach q < 0.05 under the higher-resolution test (S2 node and DK depth contrast × Mesulam, q 0.0076 and 0.011; S3 node and DK Fig 3 boundaries-minus-middle × Mesulam, q 0.0076 and 0.011).
+  - Prespecified 1,000-rotation results are unchanged: no test has q < 0.05 in either family.
