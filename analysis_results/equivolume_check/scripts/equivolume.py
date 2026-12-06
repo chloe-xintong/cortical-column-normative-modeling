@@ -38,3 +38,9 @@ def frustum_volume_fraction(depth, white_area, pial_area):
     def integral(x):
         return rp**2*x + rp*dr*x**2 + dr**2*x**3/3
     return integral(depth)/integral(1.)
+
+
+def linear_area_volume_fraction(depth, white_area, pial_area):
+    """Volume fraction for the area law assumed by surface_tools beta."""
+    delta = white_area-pial_area
+    return (pial_area*depth + .5*delta*depth**2)/(.5*(pial_area+white_area))
