@@ -1,0 +1,37 @@
+# O3 versus O2-FS sampling geometry (2026-12-06; fixed before computation)
+
+This is a descriptive comparison without a pass/fail threshold. All new files go to `analysis_results/sampling_geometry_check/`; existing outputs are read only. Assert or provenance failures stop the run. The O3 columns and sampling code, and the actual O2-FS commands and depth settings, are reused. No normative model is refit.
+
+## 1. Preparation
+
+From the frozen 193 CN roster, draw **5 young CN and 15 older CN**, without replacement within group, using NumPy `default_rng(20261206)`. Save IDs and group. Read the original O2-FS run manifest and commands: 21 project depths 0, 0.05, …, 1; FreeSurfer `--projfrac=1-depth`, `--interp trilinear`, source subject native `white` surface, `--trgsubject fsaverage`, sphere.reg template mapping. The existing MD path maps to fsaverage inside `mri_vol2surf`; a separate `mri_surf2surf` call in the Figure 5 baseline code maps column *length*, not MD. Preserve this actual MD workflow and record it in `inputs.txt`. Project depth 0 is pial and 1 is white.
+
+## 2. O2-FS coordinate reconstruction
+
+Reconstruct each native-surface sample as `white vertex + projfrac × FreeSurfer thickness × outward white-surface vertex normal`, then transform surface **tkRAS** through the saved `register.dat` to the DWI volume's tkRAS and voxel coordinates. [FreeSurfer `mri_vol2surf` documentation](https://surfer.nmr.mgh.harvard.edu/fswiki/mri_vol2surf) defines projfrac as a fraction of cortical thickness along the surface normal on the default white surface; [FreeSurfer normal convention](https://surfer.nmr.mgh.harvard.edu/fswiki/FreeSurferWiki/SurfaceNormal) defines the vertex normal as the normalized average of adjacent face normals; [RegisterDat](https://surfer.nmr.mgh.harvard.edu/fswiki/RegisterDat) defines the tkRAS-to-tkRAS registration matrix; [CoordinateSystems](https://surfer.nmr.mgh.harvard.edu/fswiki/CoordinateSystems) distinguishes tkRAS from scanner RAS. Confirm the exact local binary convention empirically before proceeding. On two sampled subjects, compare trilinear MD at reconstructed native coordinates with actual `mri_vol2surf` native-surface outputs before template mapping, at all 21 projfrac values. Require maximum relative difference <1e-4; otherwise stop. O3 uses its saved column coordinates.
+
+## 3. Endpoint error
+
+For both methods, each selected subject and ico4 node, measure the depth-0 point to the subject pial surface and depth-1 point to the subject white surface, in mm. O3 endpoints must match its stored mapped endpoints to <1e-6 mm. Report median, 95th percentile, maximum overall and by curvature bin.
+
+## 4. Ribbon containment
+
+Sample the subject FreeSurfer `ribbon.mgz` in T1 space at depth 0.05–0.95. Classify left/right cortical GM, WM, or outside GM. Report proportions by method, depth, and curvature bin.
+
+## 5. Blurred tissue purity
+
+Build GM and CSF indicator phantoms in T1 space from the subject ribbon and aseg (CSF includes aseg CSF labels and outside-brain voxels). Blur at Gaussian FWHM 2.12 mm, repeat at 1.69 mm. Trilinearly sample both methods. Report GM purity and CSF mixing median/95th percentile by depth and curvature bin, plus outer 20–35% and inner 65–80% bands.
+
+## 6. Extra template-mapping smoothness
+
+Generate one fixed-seed Gaussian white-noise DWI volume per subject. At depth 0.5 run the complete O3 and actual O2-FS MD workflows, including O2-FS template mapping. Compute paired-node correlation in ico4 geodesic-distance bins and report the nearest-neighbor distance (~4.2 mm) and full decay curves.
+
+For steps 3–5, use fsaverage mean curvature at retained ico4 vertices: split by sign (convex/concave), take quintiles of absolute curvature in each sign, and split the top quintile into 80–90%, 90–99%, and >99%. Record node counts per bin.
+
+## Age prediction comparison
+
+On all 193 CN, compare O2-FS versus O3 **full 21-depth columns** using the R6 unified representation analysis: identical roster, outer 5 folds × 20 repeats, inner 5 folds, covariates, log-MD transform, and adaptive alpha grid. Reuse the existing R6 fitting functions and paired subject bootstrap. This prediction analysis is descriptive and writes only to the new directory.
+
+## Outputs
+
+Produce `inputs.txt`, scripts and metadata, `vol2surf_coordinate_validation.json`, `endpoint_error.csv`, `ribbon_containment.csv`, `blurred_purity.csv`, `noise_smoothness.csv`, and the four-panel `FigS_sampling_geometry.pdf/.png` (endpoints by curvature; ribbon containment by depth; GM purity by depth; noise correlation by distance). Report the validation, endpoint/curvature, ribbon/purity, noise, age-prediction results, and commit. No unverified numerical comparison is reported.
