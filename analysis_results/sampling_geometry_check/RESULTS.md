@@ -143,3 +143,24 @@ The outer-layer age effect holds under both sampling methods, with nearly identi
 3. A subject has O2-Column only if, for both hemispheres, either an existing O2-Column fsaverage profile or an archived legacy native-column mapping (`archive/legacy_pipeline/native_column_fsaverage/<subject>/<hemi>/regions/*_native_to_fsaverage.csv.gz`) exists. 293 subjects meet this rule (50 existing plus 243 regenerated from the archive).
 
 **The 27 without O2-Column inputs.** They are D0102 and the consecutive block D0178–D0211 (D0178, D0180, D0183, D0186, D0187, D0189–D0192, D0194, D0195, D0197–D0211). Their exclusion is a data-availability rule (no archived native-column inputs), not a quality filter. 17 of the 27 are in the CN193 cohort.
+
+## Source of the Figure 2 method-agreement numbers (O3 vs O2-FS)
+
+**Values.** The quoted values are found and match exactly. They come from `/mnt/newStor/paros/paros_WORK/xintong/results/qc/template_registration_comparison/figure2_full_cohort_fsaverage/max_available/subject_summary.csv`, written by `analysis_results/figure2/full_cohort.py aggregate` (metrics from `figure2_method_comparison.py`). Each value is the median over 320 subjects of the per-subject median over all pairwise-valid fsaverage vertices from both hemispheres.
+
+| metric | median | IQR | 95% CI (subject bootstrap of the median) |
+|---|---|---|---|
+| profile r | 0.8738 | 0.842–0.906 | 0.869–0.881 |
+| snMAE | 16.55% | 14.73–18.38% | 16.16–17.07% |
+| curvature–MAE Spearman ρ | 0.0424 | 0.024–0.060 | 0.039–0.046 (Wilcoxon vs 0: p = 2.8e-51) |
+
+In the common cohort (n = 293), the corresponding values are r 0.872, snMAE 16.50% and ρ 0.042. For O2-Column vs O3 (n = 293), they are r 0.9968, snMAE 1.73% and ρ 0.0035.
+
+**Definitions.** Computed per fsaverage vertex over its 21-depth profile; `figure2_method_comparison.py`, `calculate_vertex_metrics`.
+
+- **profile r**: Pearson correlation between the O3 and O2-FS 21-depth profiles at that vertex.
+- **profile MAE**: mean over depths of |MD_O2-FS − MD_O3|.
+- **snMAE (symmetric normalised MAE, %)**: 200 × MAE / (median_depth|MD_O3| + median_depth|MD_O2-FS|), i.e. the MAE as a percentage of the mean of the two profiles' median MD. It is undefined where that denominator is 0.
+- **Curvature ρ**: within-subject Spearman correlation across vertices between profile MAE and absolute mean curvature. The curvature is the subject's native `?h.curv`, mapped to fsaverage as the barycentric-weighted mean of |curv| using the O3 column weights ("shared barycentric", `figure2/curvature/map_barycentric_curvature.py`). The reported ρ is the median over subjects.
+
+**Relation to the present check.** snMAE measures how different the depth profiles are, not how accurate the geometry is. The age-prediction and depth-contrast results above show that the 16.5% profile difference leaves the age effects nearly unchanged.
