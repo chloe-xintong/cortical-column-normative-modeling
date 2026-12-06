@@ -28,7 +28,11 @@ FIELDS = ['curvature_bin', 'pial_distance_mm', 'white_distance_mm', 'ribbon_clas
 def load():
     data = {m: {k: [] for k in FIELDS + ['subject_id', 'hemisphere']} for m in METHODS}
     for sid in SUBJECTS.subject_id:
-        z = np.load(PTS / f'{sid}.npz')
+        z = dict(np.load(PTS / f'{sid}.npz'))
+        ex = np.load(PTS / f'{sid}_pial_exact.npz')  # exact distances where approximation > 0.1 mm
+        for m_ in METHODS:
+            for h_ in ('lh', 'rh'):
+                z[f'{m_}__{h_}__pial_distance_mm'] = ex[f'{m_}__{h_}__pial_distance_exact_mm']
         for m in METHODS:
             for h in ('lh', 'rh'):
                 n = len(z[f'{m}__{h}__curvature_bin'])
@@ -65,7 +69,7 @@ def main():
             for ep, key, di in (('pial', 'pial_distance_mm', 0), ('white', 'white_distance_mm', 20)):
                 x = d[key][mask]
                 endpoint.append(dict(method=m, endpoint=ep, curvature_bin=name, n_points=int(np.isfinite(x).sum()),
-                                     median_mm=q(x, .5), p95_mm=q(x, .95), max_mm=float(np.nanmax(x)) if mask.any() else np.nan,
+                                     median_mm=q(x, .5), p95_mm=q(x, .95), p99_mm=q(x, .99), max_mm=float(np.nanmax(x)) if mask.any() else np.nan,
                                      n_flagged=int(d['flagged'][mask, di].sum())))
             for di in range(1, 20):
                 cls = d['ribbon_class'][mask, di]
