@@ -943,29 +943,32 @@ if sources_ok(sy_p, so_p, pos_p):
         save_panel(fig, f'S3C_NEW_pcan_score_map_{g}', data[g], [path, pos_p], f'3C-{letter}', '初步', '正文')
 ''')
 
-panel('3D', 'Adding depth at the column level', 'ico4 柱均值 vs 21/11/6/5/3 深度 vs PCA-3：主分析与调整厚度',
+panel('3D', 'Adding depth at the column level', 'ico4 柱均值 vs 21 / 6 深度 vs PCA-3：主分析与调整厚度',
       '`validation_pre_nm/task3/summary/representations/representation_metrics.csv`; 配对差值 `original_Holm38_comparisons.csv`、'
       '`derived/S3D_column_paired_R6.csv`（`compute_column_paired_r6.py`，R6，N = 193）；6 深度 `depth_series/depth_series_results.csv`（R6 设定）', '初步', '正文', '重画（原 Fig 5C 分组样式，同 2E）',
-      'Age-prediction performance (ΔR² over covariates) of ico4 column representations: column mean MD; the column profile sampled at 21, 11 (every other), 6 (0, 4, …, 20), 5 (0, 5, 10, 15, 20) and 3 (0, 10, 20) depths; and the '
-      'column profile reduced to three principal components (PCA-3); **a**, primary; **b**, thickness adjusted (shared *y* axis). Points, estimates; '
-      'bars, 95% CI (participant bootstrap, 10,000 resamples). *n* = 193 (R6). '
-      '21 depths − column mean and each *k* depths − 21 depths are descriptive (two-sided centered bootstrap *p*; *k* depths also non-inferiority *p*, margin −0.01; not in the 38-test family, no Holm). '
-      'PCA-3 − 21 depths, preregistered non-inferiority test (margin −0.01, Holm, 38-test family). Values in the data table.')
+      'Age-prediction performance (ΔR² over covariates) of ico4 column representations: column mean MD; the column profile sampled at 21 depths and at 6 depths (0, 4, …, 20); and the 21-depth profile reduced to three principal components (PCA-3); **a**, primary; **b**, thickness adjusted (shared *y* axis). Points, estimates; bars, 95% CI (participant bootstrap, 10,000 resamples). *n* = 193 (R6). Brackets, two-sided centered bootstrap *p* of the paired difference (\\*\\* *p* < .01, \\*\\*\\* *p* < .001, ns *p* ≥ .05): 21 depths − column mean (descriptive; not in the 38-test family); PCA-3 − 21 depths, ns in both analyses. PCA-3 − 21 depths also passed the preregistered non-inferiority test (margin −0.01, Holm, 38-test family); "ns" refers only to the two-sided difference. 6 depths − 21 depths is descriptive and given in the data table.')
 code(r'''
-# 3D — marginal ΔR² per column representation (same layout as 2E); paired differences read from saved outputs.
+# 3D — marginal ΔR² for column mean, 21 depths, 6 depths and PCA-3 (same layout as 2E); paired p read from saved outputs.
 # R6 (N = 193) sources and readers defined in 2F (rep_p, pair_p, colpair_p, read_rep, read_pair, read_colpair).
-COLUMN_REPS = [('R-col-mean', 'Column\nmean'), ('R-col-full', '21'), ('R-col-pts-11', '11'), ('R-col-pts-6', '6'),
-               ('R-col-pts-5', '5'), ('R-col-pts-3', '3'), ('R-col-pca-3', 'PCA-3')]
-COL_COLORS = [PALETTE['light_blue'], PALETTE['blue'], PALETTE['gray'], PALETTE['gray'], PALETTE['gray'], PALETTE['gray'], PALETTE['orange']]
-# Depth-count series 21 -> 11 -> 6 -> 5 -> 3 (11: every other depth; 6: 0,4,..,20; 5: 0,5,10,15,20; 3: 0,10,20), all on the
-# R6 cohort, folds, preprocessing and α rule; marginal ΔR² and CI from compute_column_paired_r6.py (same bootstrap as R6).
+COLUMN_REPS = [('R-col-mean', 'Column\nmean'), ('R-col-full', '21'), ('R-col-pts-6', '6'), ('R-col-pca-3', 'PCA-3')]
+COL_COLORS = [PALETTE['light_blue'], PALETTE['blue'], PALETTE['gray'], PALETTE['orange']]
+# Brackets (two-sided centered bootstrap p, compute_column_paired_r6.py): 21 depths − column mean; PCA-3 − 21 depths.
+BRACKETS = [('R-col-full', 'R-col-mean'), ('R-col-pca-3', 'R-col-full')]
+# 6 depths: 0, 4, …, 20, on the R6 cohort, folds, preprocessing and α rule; marginal ΔR² and CI from compute_column_paired_r6.py.
 colmet_p = HERE / 'derived/S3D_column_metrics_R6.csv'
 ANALYSES = [('primary', 'Primary'), ('thickness_adjusted', 'Thickness adjusted')]
 YLIM_COLUMN = None      # shared y range, e.g. (0.1, 0.7)
+def p_stars(p):
+    return '***' if p < .001 else '**' if p < .01 else '*' if p < .05 else 'ns'
+def bracket(ax, x1, x2, y, h, text):
+    ax.plot([x1, x1, x2, x2], [y, y + h, y + h, y], color=INK, lw=.6, clip_on=False)
+    ax.text((x1 + x2) / 2, y + h, text, ha='center', va='bottom', fontsize=6, color=INK)
 if sources_ok(rep_p, colpair_p, colmet_p):
     m = pd.read_csv(colmet_p).rename(columns={'ci_low': 'delta_r2_ci_low', 'ci_high': 'delta_r2_ci_high'})
-    fig, axes = subplots('double', 55, 1, 2, sharey=True)
+    paired_all = read_colpair(colpair_p)
+    fig, axes = subplots('single', 55, 1, 2, sharey=True)
     rows = []
+    idx = {rep: i for i, (rep, _) in enumerate(COLUMN_REPS)}
     for ax, (a, title) in zip(axes, ANALYSES):
         r = m[m.analysis.eq(a)].set_index('representation')
         for i, ((rep, _), c) in enumerate(zip(COLUMN_REPS, COL_COLORS)):
@@ -973,15 +976,25 @@ if sources_ok(rep_p, colpair_p, colmet_p):
             point_ci(ax, i, q.delta_r2, q.delta_r2_ci_low, q.delta_r2_ci_high, color=c)
             rows.append(dict(analysis=a, representation=rep, delta_r2=q.delta_r2, ci_low=q.delta_r2_ci_low, ci_high=q.delta_r2_ci_high))
         ax.set(xticks=range(len(COLUMN_REPS)), xticklabels=[l for _, l in COLUMN_REPS], xlim=(-.5, len(COLUMN_REPS) - .5))
-        ax.set_xlabel('Depth samples per column')
         ax.text(.5, 1.0, title, transform=ax.transAxes, ha='center', va='bottom', fontsize=6)
-    axes[0].set_ylabel('ΔR² over covariates')
     if YLIM_COLUMN: axes[0].set_ylim(*YLIM_COLUMN)
+    lo, hi = axes[0].get_ylim(); span = hi - lo
+    top = m[m.representation.isin(idx)].delta_r2_ci_high.max()
+    for ax, (a, _) in zip(axes, ANALYSES):
+        pa = paired_all[paired_all.analysis.eq(a)].set_index(['representation', 'reference'])
+        for k, (rep, ref) in enumerate(BRACKETS):
+            p = pa.loc[(rep, ref), 'p_two_sided']
+            bracket(ax, idx[ref], idx[rep], top + span * (.06 + .14 * k), span * .03, p_stars(p))
+            rows.append(dict(analysis=a, representation=f'{rep} − {ref}', delta_r2=pa.loc[(rep, ref), 'delta_r2_difference'],
+                             ci_low=pa.loc[(rep, ref), 'ci_low'], ci_high=pa.loc[(rep, ref), 'ci_high'], p_two_sided=p, label=p_stars(p)))
+    axes[0].set_ylim(lo, top + span * .36)
+    axes[0].set_ylabel('ΔR² over covariates')
     panel_labels(fig, axes)
     save_panel(fig, 'S3D_NEW_column_depth_representations', pd.DataFrame(rows), [colmet_p, colpair_p], '3D', '初步', '正文')
-    paired = read_colpair(colpair_p)[['analysis', 'representation', 'reference', 'delta_r2_difference', 'ci_low', 'ci_high',
-                                      'p_two_sided', 'p_noninferiority', 'p_holm_38', 'family']]
-    display(paired.round(4))
+    paired = paired_all[['analysis', 'representation', 'reference', 'delta_r2_difference', 'ci_low', 'ci_high',
+                         'p_two_sided', 'p_noninferiority', 'p_holm_38', 'family']]
+    display(paired[paired.representation.isin(idx) & paired.reference.isin(idx)].round(4))
+
 ''')
 
 panel('3S-1a', 'Whole cortex, raw vs adjusted', '全皮层：MD 剖面、与厚度的空间相关、空间 SD，调整前后',
@@ -1321,25 +1334,18 @@ if sources_ok(dd_p):
     save_panel(fig, 'S5B_NEW_depth_delta_logMD', dd, [dd_p], '5B', '初步', '正文')
 """)
 
-panel('5C', '55→75 change maps', '55→75 岁的变化地图 Δ，按 PC', '`aging_T/a8_node_delta_point.csv`; node table `task6_r7/t_layer/positions.csv`',
-      '待完成', '正文', '新增（A8）',
-      'Node-level change from 55 to 75 years in T-equivalent units (young-reference SD) for PC1–PC3 on the fsaverage4 inflated surface '
-      '(drawn at node level: one value per ico4 node, no regional aggregation, unlike the DK region maps in 5D; left lateral, left medial, right lateral, right medial). Point estimates without inference. Colour ranges are symmetric around 0 and set per PC from its own data (98th percentile of |Δ|), so **ranges differ between rows**; '
-      'values beyond the range are saturated (arrows); medial wall and invalid nodes gray. Depth-band reconstruction pending. '
-      'PC2: positive = higher MD in outer than inner cortex.')
-code(r'''
-# 5C — PCA-N surface style (pcan_surface_rows in setup). Data: A8 node Δ 55→75 in T-equivalent units.
-nd_p, pos_p = NPC / 'aging_T/a8_node_delta_point.csv', F6 / 'task6_r7/t_layer/positions.csv'
-VMAX = {}       # per-PC override, e.g. {'PC1': 0.8}; default = 98th percentile of that PC's |Δ| (symmetric around 0)
-if sources_ok(nd_p, pos_p):
-    nd = pd.read_csv(nd_p)
-    metadata = pd.read_csv(pos_p).query('depth_index == 0').sort_values('node_position').reset_index(drop=True)
-    assert len(metadata) == len(nd) and (metadata.node_position.to_numpy() == nd.node_position.to_numpy()).all()
-    rows = [(pc, nd[f'{pc}_delta_T_equivalent'].to_numpy()) for pc in PC_STYLE]
-    vmaxes = {pc: VMAX.get(pc, float(np.nanquantile(np.abs(v), .98))) for pc, v in rows}
-    fig = pcan_surface_rows(rows, metadata, vmaxes, 'Δ 55→75 (T)')
-    save_panel(fig, 'S5C_NEW_delta_55_75_maps', nd.merge(metadata[['node_position', 'hemisphere', 'ico_node_id']], on='node_position'),
-               [nd_p, pos_p], '5C', '待完成', '正文')
+panel('5C', '55→75 change maps', '55→75 岁节点 Δ，发散色标；另有三个 PC 共用 ±0.6 的版本',
+      '`aging_T/a8_node_delta_point.csv`; `aging_T/build_5c_maps.py`', '初步', '正文', '新增（A8）',
+      'Node-level 55-to-75-year change in T-equivalent units on the fsaverage4 inflated surface, shown as point estimates without node-level inference. Diverging colour scales are symmetric around zero; one version uses a separate 98th-percentile limit per PC and another uses ±0.6 for all PCs. The medial wall and excluded or unavailable nodes are flat #EEEEEE (no data). Views, layout and rendering follow 5D. PC2 and PC3 may be affected by partial volume (Fig. 5F); estimates near the medial wall may be affected by excluded nodes. Thin black outlines for spatially coherent negative-CI nodes await completion of the C-part check.')
+md('''**5C 图像（节点水平点估计，未做节点水平推断）**
+
+![5C per-PC diverging scales](../normative_pcan/aging_T/FigS_A8_5C_node_maps.png)
+
+[逐 PC 色标 PDF](../normative_pcan/aging_T/FigS_A8_5C_node_maps.pdf) · [共用 ±0.6 色标 PDF](../normative_pcan/aging_T/FigS_A8_5C_node_maps_common_0p6.pdf)
+
+![5C common ±0.6 diverging scale](../normative_pcan/aging_T/FigS_A8_5C_node_maps_common_0p6.png)
+
+色标标签统一为“Δ55→75 (T equivalent)”。内侧壁及未覆盖节点为平涂 `#EEEEEE`，图例标“无数据”。负值计算核查见 `aging_T/5C_NEGATIVE_VALUE_AUDIT.md`。C 部分检查完成后，再对 CI 完全小于 0 且成片的节点加细黑圈线。
 ''')
 
 panel('5D', 'DK regional inference', 'DK 68 区域 Δ(55→75)：BH-FDR q < 0.05 的区域着色，其余灰色',
