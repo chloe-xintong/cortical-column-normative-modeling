@@ -27,3 +27,20 @@ The raw outer-minus-inner age association is positive in the two prominent media
 N2's stratified random split (seed 20261206) produced disjoint groups of 97 and 96 CN. All 27 full-sample PC2 negative-CI nodes had negative A8 point estimates in both split fits; see `../n2_split_half/README.md`. Since the 27 targets were selected using the full sample, this is a selected-set sign-stability check, not independent replication.
 
 Files: `summary.csv`, `node_flags.csv`, `clusters.csv`, `node_location_support.csv`, `location_support_summary.csv`, `depth_contrast_model_A.csv`, and scripts in this directory. The original 170-node list is `analysis_results/figure6_modeling/outputs/v2_simulation/excluded_170_nodes.csv`.
+
+## Update after A8 amendment 3 (2026-12-06)
+Rerun with the minimum-young-support rule (`A8_SUPPORT_RULE_AMENDMENT_2026-12-06.md`): node cells of draws with
+< 4 distinct usable young participants are missing; CIs and tail p use the remaining draws per node. The tables
+above describe the earlier run. The current files give:
+
+| Component | CI entirely below 0 | Negative with BH q < .05 | Connected pieces | Largest piece |
+|---|---:|---:|---:|---:|
+| PC1 | 0 | 0 | 0 | 0 |
+| PC2 | 26 | 20 | 6 | 10 |
+| PC3 | 13 | 6 | 6 | 4 |
+
+Node 3575 (rh posterior cingulate, excluded set, 846 of 2,000 draws kept) no longer has a CI entirely below 0, so
+the former 2-node rh posterior cingulate piece is now the single node 3577. Of the 26 nodes, 20 are in the 170-node
+exclusion set (16 of the 20 FDR nodes). The six outside it are unchanged. All-node depth contrast (model A, 26 nodes):
++0.0162 [+0.0082, +0.0241]. The two large pieces and their depth-contrast slopes are unchanged. The N2 sign check
+covered the earlier 27 nodes, which include all 26.

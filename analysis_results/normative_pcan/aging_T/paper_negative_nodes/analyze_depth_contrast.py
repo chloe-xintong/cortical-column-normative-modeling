@@ -9,7 +9,7 @@ flags=pd.read_csv(OUT/'node_flags.csv')
 cluster=pd.read_csv(OUT/'clusters.csv')
 c=v4z.cohort(False)
 assert c['y'].shape==(193,4687,21)
-groups=[('all_27_PC2_negative_CI',np.flatnonzero(flags.PC2_negative_ci.to_numpy()))]
+groups=[('all_PC2_negative_CI',np.flatnonzero(flags.PC2_negative_ci.to_numpy()))]
 for row in cluster.itertuples(index=False):
     if row.pc=='PC2':
         groups.append((f'PC2_cluster_{row.cluster_id}_{row.hemisphere}_{row.dominant_region}',

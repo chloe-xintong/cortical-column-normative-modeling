@@ -61,3 +61,11 @@ young support. They are likely too narrow and should not be interpreted.
   - A9 (`run_a9.py`).
   - The negative-node audit (`paper_negative_nodes/`).
   - The age-scale analysis, which uses its own |T-eq| > 20 rule.
+
+## Downstream products switched to the rule (2026-12-06)
+- A9 (`run_a9.py`, `run_a9_csf_partial.py`): CIs move by ≤ 0.0065. No quintile or correlation CI changes whether it
+  excludes 0. Spin p is unchanged (the spin test does not use the draws).
+- Negative-node audit (`paper_negative_nodes/`): PC2 27 → 26 (node 3575), PC3 13. Details in its README.
+- Age-scale analysis: the |T-eq| > 20 rule is replaced by this rule; draws recomputed. See `AGE_SCALE_2026-12-06.md`.
+- Not switched: `figure6_modeling/surface_csf/analyze_surface_csf.py` also reads the draws. That analysis is still
+  running and is left for its owner.
