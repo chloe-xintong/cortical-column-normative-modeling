@@ -69,3 +69,15 @@ young support. They are likely too narrow and should not be interpreted.
 - Age-scale analysis: the |T-eq| > 20 rule is replaced by this rule; draws recomputed. See `AGE_SCALE_2026-12-06.md`.
 - Not switched: `figure6_modeling/surface_csf/analyze_surface_csf.py` also reads the draws. That analysis is still
   running and is left for its owner.
+
+## Switching surface_csf (B3) to the rule (record written 2026-12-06, before the change and the rerun)
+- Scope: `figure6_modeling/surface_csf/analyze_surface_csf.py`, function `outcome_maps` (stage B3). This is the only
+  stage that reads the A8 draws. B2, B4 and B6 do not use them.
+- Change: after loading the draws, set cells flagged by `summarize_a8_bootstrap.support_flags()` (MIN_YOUNG = 4) to
+  missing. The node bootstrap CIs and quintile/correlation CIs then use the remaining draws, as in A9.
+- Timing, stated plainly: the B3 outputs from the unmodified rule (`outputs/surface_csf/b3_*.csv`, 16:14) already
+  existed. While checking the node mask for this record, the first rows of `b3_correlations.csv` were seen. This
+  switch is therefore made **after results were seen**.
+- Expected effect, checked before the rerun: all six flagged nodes (456, 1796, 1879, 3537, 3540, 3575) lie outside the
+  4,517-node R9 mask that B3 uses, so the change cannot alter any B3 value. The rerun is for consistency, and any
+  difference from the existing files is reported.
