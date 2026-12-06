@@ -49,3 +49,17 @@ This section was appended **after the Step-2 young-CN baseline results and figur
 For S1–S3, class means and participant-bootstrap 95% CIs use the same subject resampling as the corresponding main outcome. The sensitivity spin tests form **one separate planned BH family of 152 tests**: S1 eight outcomes × eight atlas/level specifications = 64; S2 three contrast outcomes × eight = 24; S3 eight outcomes × eight = 64. Report raw spin p and `q_BH_sensitivity152`. S4 is descriptive and does not enter that BH family. Record the source/mask and number of valid spatial units for each test. Keep the post-hoc status visible in every sensitivity table and figure caption. The original primary estimates, spin p and `q_BH_64` are not replaced.
 
 Presentation update to `FigS_A10_baseline`: put the hemisphere/level legend outside the data; order von Economo classes agranular → frontal → parietal → polar → granular and Mesulam levels idiotypic → unimodal → heteromodal → paralimbic. State that bars are percentile 95% CIs from 2,000 resamples of the 37 young CN participants. Note that `lh_transversetemporal` is mixed by the pre-outcome DK rule, reducing the DK idiotypic class by one region while leaving node-level labels intact.
+
+## Amendment 3 — 10,000-rotation rerun for tests at the permutation floor (2026-12-06; post hoc)
+
+(Requested as "修订 2". The number 3 avoids clashing with Amendment 2 above and with `AMENDMENT_1_PAIRWISE_LOO_2026-12-06.md`.)
+
+- **When found:** after the Step-3 results (`aging_results.csv`, joint `q_BH_64`) and the Amendment-2 sensitivity results (`sensitivity_results.csv`) had been produced and inspected.
+- **Finding:** all spin tests used 1,000 rotations, so the smallest attainable p is 1/1,001 = 0.000999. Three tests sit exactly at that floor: 1 of the 64 primary tests and 2 of the 152 sensitivity tests.
+- **Reason:** the floor makes the smallest attainable BH q = m / (1,001 × k), where k is the number of tests at the floor. In the primary family (m = 64, k = 1) this is 0.064, and in the sensitivity family (m = 152, k = 2) 0.076. With 1,000 rotations no test in either family can reach q < 0.05. This is a limit of the permutation resolution, not of the data.
+- **Procedure:**
+  - Every test with raw spin p < 0.01 in either family is re-run with 10,000 rotations.
+  - Seeds are fixed: rotation i uses `default_rng(20261209 + i)`, i = 0…9,999, so the first 1,000 rotations are the original ones.
+  - Statistics, masks, label reassignment and the two-sided rule are unchanged. The re-run must reproduce the original 1,000-rotation p exactly when restricted to rotations 0…999.
+  - q is recomputed by BH within each original family, with the 10,000-rotation p substituted for the re-run tests and the 1,000-rotation p kept for the others.
+- **Reporting:** the 10,000-rotation p and q are reported **alongside** the preregistered 1,000-rotation p and `q_BH_64` / `q_BH_sensitivity152`. The original columns and files are not overwritten; new results go to `amendment3_spin10k.csv`.
