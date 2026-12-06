@@ -3,5 +3,8 @@ MD sampling: 04_profile_sampling/sample_template_columns.py; transform native-T1
 Subject roster: analysis_results/validation_pre_nm/task3/representations/log/all_representations/repeat_00/cohort.csv (193 CN). Path manifest: analysis_results/csf_pve/outputs/subject_manifest_327.csv.
 ico4 nodes: /mnt/newStor/paros/paros_WORK/xintong/result/cortical_trajectory_analysis/analysis_results/figure6/ico4_warped_m2_186/ico4_node_metadata.csv, 4,687 retained nodes, with hemisphere and fsaverage_vertex_id. Verify against source array order before sampling.
 Native surface areas: each subject FreeSurfer surf/?h.area (white) and surf/?h.area.pial (pial), mapped with the saved source_vertex_ids and barycentric_weights; surface_tools default area smoothing FWHM 0 mm.
-DWI voxel size: read from each subject's MD NIfTI header; D0007 example 1.0 x 1.0 x 1.0 mm. Audit all 193 before any pooled ratio.
+DWI voxel size: read from each subject's MD NIfTI header; all 193 are 1.0 x 1.0 x 1.0 mm (see dwi_voxel_sizes.csv).
+Original ico4 MD matrix: analysis_results/spatial_scale_unified/outputs/inputs/ico4_raw.npy, indexed with source_row_index in the CN193 cohort. Cleaned profile column_valid mask is reused to match the original matrix.
+Template curvature and sulc: /home/apps/freesurfer/subjects/fsaverage/surf/?h.curv and ?h.sulc, indexed by fsaverage_vertex_id.
+R9 age-effect functions and mask: analysis_results/figure6_modeling/depth_contrast_r9.py and outputs/depth_contrast_r9/node_mask.csv. Figure 3 PCA/thickness functions: analysis_results/figure3/computation/figure3_statistics.py.
 Equivolume source: https://github.com/kwagstyl/surface_tools/blob/master/surface_tools/equivolumetric_surfaces/generate_equivolumetric_surfaces.py ; MIT license https://github.com/kwagstyl/surface_tools/blob/master/LICENSE ; beta(alpha, aw, ap) function.
