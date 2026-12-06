@@ -35,3 +35,13 @@ On all 193 CN, compare O2-FS versus O3 **full 21-depth columns** using the R6 un
 ## Outputs
 
 Produce `inputs.txt`, scripts and metadata, `vol2surf_coordinate_validation.json`, `endpoint_error.csv`, `ribbon_containment.csv`, `blurred_purity.csv`, `noise_smoothness.csv`, and the four-panel `FigS_sampling_geometry.pdf/.png` (endpoints by curvature; ribbon containment by depth; GM purity by depth; noise correlation by distance). Report the validation, endpoint/curvature, ribbon/purity, noise, age-prediction results, and commit. No unverified numerical comparison is reported.
+
+## Step-2 amendment (2026-12-06; commit before further calculation)
+
+The initial reconstructed-normal-coordinate maximum-relative-error gate failed. Preserve its result; use only the two-subject native validation data for the following diagnosis before later steps: quantify the fraction with MD relative error >1e-4, their distribution at the brain-mask edge and medial wall and across the prespecified curvature bins, and the implied coordinate offset `|ΔMD| / |∇MD|` in mm (mark undefined where the local gradient vanishes). Do not run steps 3–6 during this diagnosis.
+
+For subsequent geometry, replace the reconstructed-normal coordinates with **empirically sampled coordinates**. Build three full-field DWI volumes whose voxel-center values are scanner RAS x, y, and z from the original MD NIfTI affine. Sample each with the same `mri_vol2surf` arguments as the MD run, including `--interp trilinear`, `--projfrac=1-depth`, the native white surface and `--trgsubject fsaverage` mapping. The resulting three values are the O2-FS effective scanner-RAS coordinates. Steps 3–5 use these coordinates; reconstructed-normal coordinates remain diagnostic only.
+
+New validation: transform the sampled coordinate triplets back to DWI voxel coordinates, trilinearly sample the original MD volume, and compare with `mri_vol2surf` MD. At least 99.9% of points must have relative error <1e-4, **and** their gradient-implied coordinate offset must be <0.05 mm. Record all exceedances and flag them in later analysis without deleting them. Separately report points affected by coordinate-volume interpolation at the DWI field-of-view edge. If this gate fails, stop and report before steps 3–6.
+
+Where the original description says `mri_surf2surf` resampling of MD, read **the complete O2-FS workflow `mri_vol2surf --trgsubject fsaverage`**. Step 6's noise experiment uses that complete workflow, with the same target mapping done inside `mri_vol2surf`.
