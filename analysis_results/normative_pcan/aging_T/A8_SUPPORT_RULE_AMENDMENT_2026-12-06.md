@@ -41,3 +41,23 @@ The rule is applied in `summarize_a8_bootstrap.py`, which then regenerates `a8_n
 whole-cortex and depth trajectory files use raw scores, not T-equivalents; they are unaffected and are rewritten
 unchanged. Downstream products read these files or the draws: TableS_A8_DK68, the 5D forest and supplement, A9, the
 negative-node audit and the age-scale analysis. They are rechecked after application, and any change is reported.
+
+## Result of application (2026-12-06; after the record above was committed as 3881715)
+`summarize_a8_bootstrap.py` with `MIN_YOUNG = 4`: 2,818 node-draw cells set to missing, in 1,613 draws, at 6 nodes
+(456, 1796, 1879, 3537, 3540, 3575). Draws kept per node: 1,965, 1,572, 1,997, 803, 1,999, 846. For nodes 3537 and
+3575 more than half of the draws are dropped, so their node intervals are conditional on the resamples with enough
+young support. They are likely too narrow and should not be interpreted.
+- Whole-cortex Δ T-equivalent 95% CI: PC1 [0.2899, 0.4366] → [0.2899, 0.4340]; PC2 [0.1541, 0.3025] →
+  [0.1549, 0.3028]; PC3 [0.1228, 0.2353] → [0.1228, 0.2349]. Point estimates unchanged; all bounds stay > 0.
+- DK: FDR counts 67 / 54 / 49 unchanged; no decision changes. CIs changed in 10 region-PC cells, all in the posterior
+  and caudal anterior cingulate. The largest change is rh posterior cingulate PC2, [−0.416, 0.096] → [−0.156, 0.104].
+- Node level: PC2 nodes with CI entirely < 0 go from 27 to 26 (node 3575 drops out; it was in a 2-node piece, so the
+  5C outlines of pieces ≥ 3 nodes are unchanged). PC1 0 → 0, PC3 13 → 13.
+- Whole-cortex and depth trajectory files: identical.
+- Regenerated downstream: `TableS_A8_DK68.csv/.xlsx`, `FigS_A8_DK_forest`, `supplement_5d_dk68_pc123.csv` (60 cells
+  each, CIs and q only).
+- Not regenerated: these products read the draw files directly, so this summary change does not reach them; their
+  update is pending a decision.
+  - A9 (`run_a9.py`).
+  - The negative-node audit (`paper_negative_nodes/`).
+  - The age-scale analysis, which uses its own |T-eq| > 20 rule.

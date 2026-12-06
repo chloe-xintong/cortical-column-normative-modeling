@@ -9,7 +9,24 @@ import numpy as np
 import pandas as pd
 from statsmodels.stats.multitest import multipletests
 
-from analysis_results.figure6_modeling import task6
+from analysis_results.figure6_modeling import task4, task6, v4z
+from analysis_results.normative_pcan.aging_T.run_a8_bootstrap import SEED
+
+MIN_YOUNG = 4   # A8_SUPPORT_RULE_AMENDMENT_2026-12-06.md
+
+
+def support_flags() -> np.ndarray:
+    """(draws, nodes) True where the draw has < MIN_YOUNG distinct young participants with usable data at the node."""
+    c = v4z.cohort(False)
+    ly = task4.transform_profiles(c["y"], "log")
+    usable = np.isfinite(ly).all(-1) & np.isfinite(c["thick"])
+    young = np.flatnonzero(~c["older"])
+    flags = np.empty((N_DRAWS, usable.shape[1]), bool)
+    for draw in range(N_DRAWS):
+        rng = np.random.default_rng(np.random.SeedSequence([SEED, draw]))
+        ys = np.unique(rng.choice(young, len(young), replace=True))  # same first draw as run_a8_bootstrap
+        flags[draw] = usable[ys].sum(axis=0) < MIN_YOUNG
+    return flags
 
 ROOT = Path(__file__).resolve().parent
 DRAW_DIR = ROOT / "a8_bootstrap"
@@ -54,13 +71,22 @@ def main() -> None:
 
     meta = task6.load(False)["metadata"]
     labels = meta["hemisphere"].astype(str) + "_" + meta["dk_label_name"].astype(str)
+    # Amendment 3: cells with too little young support are missing; regions recomputed in affected draws.
+    flags = support_flags()
+    node = node.astype("f8")
+    node[flags] = np.nan
+    lab = labels.to_numpy()
+    for draw in np.flatnonzero(flags.any(axis=1)):
+        region[draw] = np.stack([np.nanmean(node[draw][lab == name], axis=0) for name in names])
+    if not np.isfinite(region).all():
+        raise RuntimeError("Region without supported nodes in some draw")
     point = pd.read_csv(ROOT / "a8_node_delta_point.csv")
     point_node = point[[f"PC{j}_delta_T_equivalent" for j in range(1, 4)]].to_numpy()
     point_region = np.stack([np.nanmean(point_node[labels.eq(name).to_numpy()], axis=0)
                              for name in names])
 
-    node_low, node_high = np.percentile(node, [2.5, 97.5], axis=0)
-    node_sd = np.std(node, axis=0, ddof=1)
+    node_low, node_high = np.nanpercentile(node, [2.5, 97.5], axis=0)
+    node_sd = np.nanstd(node, axis=0, ddof=1)
     node_table = pd.DataFrame({"node_position": np.arange(4687)})
     for j in range(3):
         prefix = f"PC{j+1}"
@@ -68,6 +94,7 @@ def main() -> None:
         node_table[f"{prefix}_ci95_low"] = node_low[:, j]
         node_table[f"{prefix}_ci95_high"] = node_high[:, j]
         node_table[f"{prefix}_bootstrap_sd"] = node_sd[:, j]
+        node_table[f"{prefix}_n_draws_used"] = (~flags).sum(axis=0)
     node_table.to_csv(ROOT / "a8_node_delta_bootstrap.csv", index=False)
 
     reg_low, reg_high = np.percentile(region, [2.5, 97.5], axis=0)
@@ -114,6 +141,12 @@ def main() -> None:
         "n_node_pc_cells_with_original_young_sd_fallback": sd_fallback_cells,
         "n_draws_with_full_CN_delta_fallback": delta_fallback_draws,
         "n_node_pc_cells_with_full_CN_delta_fallback": delta_fallback_cells,
+        "support_rule_amendment": "A8_SUPPORT_RULE_AMENDMENT_2026-12-06.md",
+        "support_rule_min_distinct_young": MIN_YOUNG,
+        "n_node_draw_cells_set_missing": int(flags.sum()),
+        "n_draws_with_missing_cells": int(flags.any(axis=1).sum()),
+        "n_nodes_with_missing_cells": int(flags.any(axis=0).sum()),
+        "whole_cortex_delta_T_equivalent_ci95": np.nanpercentile(np.nanmean(node, axis=1), [2.5, 97.5], axis=0).T.tolist(),
     }, indent=2) + "\n")
     print("A8 bootstrap summary complete", flush=True)
 
