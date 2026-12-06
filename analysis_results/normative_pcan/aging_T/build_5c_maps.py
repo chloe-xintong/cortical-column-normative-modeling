@@ -61,12 +61,12 @@ def inputs():
     return vals
 
 
-def render(vals, limits, stem, outlines):
+def render(vals, limits, stem, outlines, pcs=(0, 1, 2), views=VIEWS, size_mm=(183, 122)):
     mpl.rcParams.update({'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans'],
                          'font.size': 7, 'axes.labelsize': 7, 'xtick.labelsize': 6,
                          'ytick.labelsize': 6, 'pdf.fonttype': 42, 'ps.fonttype': 42})
-    fig = plt.figure(figsize=(183 / 25.4, 122 / 25.4))
-    gs = fig.add_gridspec(3, 5, width_ratios=[1, 1, 1, 1, .05], wspace=0, hspace=0,
+    fig = plt.figure(figsize=(size_mm[0] / 25.4, size_mm[1] / 25.4))
+    gs = fig.add_gridspec(len(pcs), len(views) + 1, width_ratios=[1] * len(views) + [.05 * len(VIEWS) / len(views)], wspace=0, hspace=0,
                           left=.07, right=.84, top=.95, bottom=.07)
     geo, coords = {}, {}
     for hemi in ('lh', 'rh'):
@@ -78,11 +78,11 @@ def render(vals, limits, stem, outlines):
         geo[hemi] = faces, normals
     camera = {('lh', 'lateral'): -1, ('lh', 'medial'): 1,
               ('rh', 'lateral'): 1, ('rh', 'medial'): -1}
-    for pc in range(3):
+    for row, pc in enumerate(pcs):
         vmax = limits[pc]
         norm = mpl.colors.TwoSlopeNorm(vmin=-vmax, vcenter=0, vmax=vmax)
-        for j, (hemi, view) in enumerate(VIEWS):
-            ax = fig.add_subplot(gs[pc, j], projection='3d')
+        for j, (hemi, view) in enumerate(views):
+            ax = fig.add_subplot(gs[row, j], projection='3d')
             plotting.plot_surf(str(SURF / 'surf' / f'{hemi}.inflated'),
                                hemi='left' if hemi == 'lh' else 'right', view=view,
                                axes=ax, figure=fig, engine='matplotlib')
@@ -104,22 +104,24 @@ def render(vals, limits, stem, outlines):
                 xyz = coords[hemi][[a, b]]
                 ax.plot(xyz[:, 0], xyz[:, 1], xyz[:, 2], color='k', lw=.6, zorder=10)
             ax.set_box_aspect(None, zoom=1.45)
-            if pc == 0:
+            if row == 0:
                 ax.text2D(.5, 1, f"{'Left' if hemi == 'lh' else 'Right'} {view}",
                           transform=ax.transAxes, ha='center', fontsize=6)
             if j == 0:
                 ax.text2D(-.05, .5, f'PC{pc+1}', transform=ax.transAxes,
                           rotation=90, va='center', ha='center', fontsize=7)
-        cax = fig.add_subplot(gs[pc, 4])
+        cax = fig.add_subplot(gs[row, len(views)])
         pos = cax.get_position()
         cax.set_position([pos.x0, pos.y0 + pos.height * .15, pos.width, pos.height * .7])
         cb = mpl.colorbar.ColorbarBase(cax, cmap=CMAP, norm=norm, extend='both')
         cb.set_label(LABEL, fontsize=6)
         cb.ax.tick_params(labelsize=6, width=.5, length=2)
         cb.outline.set_linewidth(.5)
-    fig.legend([mpl.patches.Patch(facecolor=MISSING, edgecolor='none'),
-                mpl.lines.Line2D([], [], color='k', lw=.6)],
-               ['No data', f'95% CI < 0, ≥{MIN_PIECE} connected nodes'], ncol=2,
+    handles, names = [mpl.patches.Patch(facecolor=MISSING, edgecolor='none')], ['No data']
+    if any(outlines[pc][h] for pc in pcs for h in ('lh', 'rh')):
+        handles.append(mpl.lines.Line2D([], [], color='k', lw=.6))
+        names.append(f'95% CI < 0, ≥{MIN_PIECE} connected nodes')
+    fig.legend(handles, names, ncol=2,
                loc='lower center', bbox_to_anchor=(.45, .005), frameon=False,
                fontsize=6)
     for ext, kwargs in (('pdf', {}), ('png', {'dpi': 300})):
@@ -133,4 +135,6 @@ if __name__ == '__main__':
     lines = outline_nodes()
     render(values, maxima, 'FigS_A8_5C_node_maps', lines)
     render(values, [.6] * 3, 'FigS_A8_5C_node_maps_common_0p6', lines)
+    # Fig 5a node-level panel: PC1 only, left lateral and medial (the main-text views of 5a)
+    render(values, maxima, 'Fig5a_A8_PC1_node_map_lh', lines, pcs=(0,), views=VIEWS[:2], size_mm=(110, 52))
     print('Per-PC limits:', maxima)
