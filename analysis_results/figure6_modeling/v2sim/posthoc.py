@@ -197,9 +197,98 @@ def stage_d():
     print(pd.DataFrame(rows).round(4).to_string())
 
 
+def batched_slopes(Y, X, M):
+    """Per-node OLS slope of column 1 of X; Y (p, nodes, j), X (p, nodes, k), M (p, nodes) row mask."""
+    w = M.astype(float)
+    Y0, X0 = np.nan_to_num(Y), np.nan_to_num(X)
+    xtx = np.einsum('pnk,pnl,pn->nkl', X0, X0, w)
+    xty = np.einsum('pnk,pnj,pn->nkj', X0, Y0, w)
+    return np.linalg.solve(xtx, xty)[:, 1, :]
+
+
+def stage_ef():
+    c, keep, Pa, obs, sim = data()
+    young = ~c['older']
+    n = len(c['ids'])
+    idx = np.random.default_rng(r9.SEED).integers(n, size=(r9.DRAWS, n))
+    # E1: whole-cortex depth slopes on log scale, projected onto the A8 basis
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', RuntimeWarning)
+        comp = np.isfinite(obs).all(-1)
+        mo = np.nanmean(np.where(comp[..., None], obs, np.nan), 1)
+        ms = np.nanmean(np.where(comp[..., None], sim, np.nan), 1)
+    scale = mo.mean(0)                                                    # observed mean MD per depth
+    f = pd.DataFrame({'age_decade': c['age'] / 10, 'sex': c['sex'], 'thickness': c['r9_thickness']})
+    x = r9.design(f, 'A').to_numpy()
+    def e1(i):
+        bo = np.linalg.lstsq(x[i], mo[i], rcond=None)[0][1] / scale
+        bs = np.linalg.lstsq(x[i], ms[i], rcond=None)[0][1] / scale
+        return bo @ Pa, bs @ Pa
+    allr = np.arange(n)
+    e1o, e1s = e1(allr)
+    e1b = np.array([np.divide(*e1(i)[::-1]) for i in idx])                # sim/obs per draw
+    # E2/E3: node-level PC-score slopes
+    So, Ss = np.log(obs) @ Pa, np.log(sim) @ Pa                           # p x nodes x 3
+    with np.errstate(invalid='ignore'):
+        sd = np.nanstd(So[young], 0, ddof=1)
+    X = np.stack([np.ones_like(c['thick']), np.broadcast_to((c['age'] / 10)[:, None], c['thick'].shape),
+                  np.broadcast_to((c['sex'] == 2).astype(float)[:, None], c['thick'].shape), c['thick']], -1)
+    M = np.isfinite(So).all(-1) & np.isfinite(Ss).all(-1) & np.isfinite(c['thick'])
+    def e23(i):
+        bo, bs = batched_slopes(So[i], X[i], M[i]), batched_slopes(Ss[i], X[i], M[i])
+        return bo.mean(0), bs.mean(0), (bo / sd).mean(0), (bs / sd).mean(0)
+    e2o, e2s, e3o, e3s = e23(allr)
+    e2b, e3b = [], []
+    for k, i in enumerate(idx):
+        a_, b_, c_, d_ = e23(i)
+        e2b.append(b_ / a_); e3b.append(d_ / c_)
+        if k % 1000 == 0:
+            print('ef boot', k, flush=True)
+    e2b, e3b = np.array(e2b), np.array(e3b)
+    a8 = pd.read_csv(OUT / 'a8_delta_55_75.csv').query("condition == @COND").pivot(index='pc', columns='data', values='delta_teq_55_75')
+    rows = []
+    for j in range(3):
+        for step, o, s_, b in (('E1 whole-cortex depth slopes projected', e1o, e1s, e1b), ('E2 node PC slopes, mean', e2o, e2s, e2b),
+                               ('E3 node PC slopes / young SD, mean', e3o, e3s, e3b)):
+            rows.append(dict(pc=j + 1, step=step, obs=o[j], sim=s_[j], ratio_sim_over_obs=s_[j] / o[j],
+                             ratio_ci_low=np.nanquantile(b[:, j], .025), ratio_ci_high=np.nanquantile(b[:, j], .975)))
+        rows.append(dict(pc=j + 1, step='A8 Z2 Δ55-75 unit-matched', obs=a8.loc[j + 1, 'obs'], sim=a8.loc[j + 1, 'sim'],
+                         ratio_sim_over_obs=a8.loc[j + 1, 'sim'] / a8.loc[j + 1, 'obs']))
+    pd.DataFrame(rows).to_csv(PH / 'e_consistency.csv', index=False)
+    print(pd.DataFrame(rows).round(4).to_string(), flush=True)
+    # f: geometry-controlled correlations
+    maps = pd.read_csv(PH / 'b_node_maps.csv')
+    nd = nodes()[keep].reset_index(drop=True)
+    import nibabel.freesurfer.io as fsio
+    geo = {'thickness': np.nanmean(c['thick'], 0)}
+    for name in ('sulc', 'curv'):
+        v = np.full(len(nd), np.nan)
+        for h in ('lh', 'rh'):
+            ix = np.flatnonzero(nd.hemisphere.eq(h))
+            v[ix] = fsio.read_morph_data(str(run_a9.FS / f'{h}.{name}'))[nd.fsaverage_vertex_id.to_numpy(int)[ix]]
+        geo[name] = v
+    spins = spin_setup(keep)
+    def resid(y, cov):
+        Z = np.column_stack([np.ones(len(y))] + cov)
+        ok = np.isfinite(y) & np.isfinite(Z).all(1)
+        r = np.full(len(y), np.nan)
+        r[ok] = y[ok] - Z[ok] @ np.linalg.lstsq(Z[ok], y[ok], rcond=None)[0]
+        return r
+    out = []
+    sets = {'thickness': ['thickness'], 'sulc': ['sulc'], 'curv': ['curv'], 'all three': ['thickness', 'sulc', 'curv']}
+    for name in ['PC1_delta_teq', 'PC2_delta_teq', 'PC3_delta_teq', 'R9_A_slope']:
+        for lab, keys in sets.items():
+            cov = [geo[k] for k in keys]
+            rs, ro = resid(maps[f'{name}_sim'].to_numpy(), cov), resid(maps[f'{name}_obs'].to_numpy(), cov)
+            rho, p, nn = spin_corr(rs, ro, spins)
+            out.append(dict(map=name, regressed_out=lab, rho_spearman=rho, spin_p=p, n_nodes=nn))
+    pd.DataFrame(out).to_csv(PH / 'f_geometry_controlled_correlations.csv', index=False)
+    print(pd.DataFrame(out).round(4).to_string())
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
-    ap.add_argument('--stage', choices=['abc', 'draw', 'd'], required=True)
+    ap.add_argument('--stage', choices=['abc', 'draw', 'd', 'ef'], required=True)
     ap.add_argument('--draw', type=int)
     a = ap.parse_args()
-    {'abc': stage_abc, 'd': stage_d}.get(a.stage, lambda: stage_draw(a.draw))()
+    {'abc': stage_abc, 'd': stage_d, 'ef': stage_ef}.get(a.stage, lambda: stage_draw(a.draw))()
