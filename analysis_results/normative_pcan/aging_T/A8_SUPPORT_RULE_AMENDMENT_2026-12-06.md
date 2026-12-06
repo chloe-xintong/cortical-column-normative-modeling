@@ -1,0 +1,43 @@
+# A8 bootstrap amendment 3: minimum young support per node and draw (2026-12-06)
+
+Post hoc numerical repair, proposed **after** inspecting the saved A8 draws and the summaries built from them. Not
+preregistered. It changes how existing draws are summarized. It does not change the draws, the seeds, the point
+estimates or the test definitions. Diagnostics (read-only): `a8_wild_diagnostic/` (`diagnose.py`, `support_rule.py`).
+
+## What was found
+- 72 node-PC cells in 70 of the 2,000 saved draws have |Δ T-equivalent| > 20 (largest 1.1 × 10¹⁴, draw 805). The point
+  estimates range from −0.55 to 1.20.
+- They occur at four nodes, all in the 170-node thickness-incomplete exclusion set, all with the fewest usable
+  participants of any node (18–41 of 193; 5–10 usable young) and near-zero minimum thickness (0.01–0.09 mm):
+  456 (lh posterior cingulate), 1796 (lh posterior cingulate), 3537 (rh caudal anterior cingulate), 3575 (rh posterior
+  cingulate).
+- Mechanism: T-equivalent = Δ / young SD. In the affected draws only 1–3 distinct young participants have usable data
+  at the node, so the resampled young SD is near zero. With a single distinct young participant the SD is exactly 0 in
+  principle, but rounding makes it a tiny positive number. Fallback 1 (amendment of 2026-12-05) therefore does not
+  trigger, and the result depends on the numerical environment. The full-sample design condition numbers of these
+  nodes are unremarkable (15–18), so the problem is the denominator, not the Z2 fit.
+- Effect on the reported summaries is negligible.
+  - Whole-cortex Δ CIs (plain mean over nodes per draw): PC1 upper bound 0.4366 → 0.4343 with the 72 cells missing,
+    all other bounds within 0.0002.
+  - DK p/q: only rh posterior cingulate PC2 changes (p 0.564 → 0.582).
+  - FDR counts unchanged: 67 / 54 / 49; no decision changes.
+  - The values > 20 are not separated from the rest by a gap: 166 draws have a maximum between 5 and 20. A value
+    threshold would be arbitrary.
+
+## Rule
+For each draw and node, count the distinct young participants in that draw's resample who have usable data at the
+node. Usable means finite thickness and a finite 21-depth log-MD profile, which does not depend on the basis. If fewer
+than 4, all three PC cells of that node are set to missing in that draw. Missing cells are left out of region and
+whole-cortex means, and out of the node CI and p for that draw (percentiles and tail counts over the remaining draws).
+The rule supersedes fallback 1 wherever both apply; fallbacks 1 and 2 stay in force otherwise.
+
+Why 4: across all node-draw cells, the share with |Δ| > 5 is 3.4% at 1 distinct young participant, 19.5% at 2, 4.4%
+at 3, and ≤ 0.1% from 4 upward. At < 4 the rule flags 2,818 cells (0.03%) at 6 nodes, catches all 72 cells with
+|Δ| > 20 and 247 of 250 with |Δ| > 5. The largest remaining |Δ| is 5.4. The cut-off was chosen from these data.
+
+## Application
+The rule is applied in `summarize_a8_bootstrap.py`, which then regenerates `a8_node_delta_bootstrap.csv`,
+`a8_dk68_inference.csv` and `a8_bootstrap_metadata.json` (with the number of flagged cells, draws and nodes). The
+whole-cortex and depth trajectory files use raw scores, not T-equivalents; they are unaffected and are rewritten
+unchanged. Downstream products read these files or the draws: TableS_A8_DK68, the 5D forest and supplement, A9, the
+negative-node audit and the age-scale analysis. They are rechecked after application, and any change is reported.
