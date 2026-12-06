@@ -81,3 +81,7 @@ young support. They are likely too narrow and should not be interpreted.
 - Expected effect, checked before the rerun: all six flagged nodes (456, 1796, 1879, 3537, 3540, 3575) lie outside the
   4,517-node R9 mask that B3 uses, so the change cannot alter any B3 value. The rerun is for consistency, and any
   difference from the existing files is reported.
+- Result (rerun after 55e5dd6): 0 flagged cells inside the B3 mask. `b3_correlations.csv`, `b3_partial_sulc.csv`
+  and `b3_quintiles.csv` are byte-identical to the previous files. The script change (rule plus `np.nanmean` for
+  quintile draw means) is in the working copy of `analyze_surface_csf.py`, which is not yet tracked by git (owner's
+  work in progress).
