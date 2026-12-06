@@ -18,3 +18,14 @@ Regenerate with `python analysis_results/normative_pcan/aging_T/build_5d_supplem
 `FigS_5D_SA_axis.pdf`/`.png`: DK-level scatter of A8 PC1 Δ and the R9 model A slope (PC2/PC3 for reference) against the
 Sydnor 2021 S–A axis and the sample thickness Δ 55→75 y (full-age linear slope kept as sensitivity in the CSV), with node- and DK-level spin-test Spearman ρ. Record, results and
 caption: `SA_AXIS_COMPARISON_2026-12-06.md`. Regenerate with `run_sa_axis.py` then `build_5d_sa_axis.py` (repo root).
+
+## Node maps of the 5C Δ (post hoc display)
+`FigS_A8_5C_node_maps.pdf`/`.png` (per-PC scales) and `FigS_A8_5C_node_maps_common_0p6.pdf`/`.png` (±0.6 for all
+PCs). Caption: `FigS_A8_5C_node_maps.caption.md`; checks: `5C_NEGATIVE_VALUE_AUDIT.md`. Regenerate with
+`build_5c_maps.py` (needs nilearn).
+
+## Regional age scale of PC1 (post hoc)
+`FigS_age_scale_heatmap_lobe`, `FigS_age_scale_heatmap_peak`, `FigS_age_scale_trajectories` (`.pdf`/`.png`); tables
+in `age_scale/`. Record, results and captions: `AGE_SCALE_2026-12-06.md`. Regenerate with the `age_scale_bootstrap`
+sbatch array, then `python -m analysis_results.normative_pcan.aging_T.build_age_scale`. The peak-age-sorted heatmap
+is not informative (all regions peak at 78 y under the df = 2 spline).
