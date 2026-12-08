@@ -3,7 +3,7 @@
 **Post hoc supplement.** The families below were originally reported with raw spin p only (1,000 rotations, floor
 1/1,001). BH-FDR is now added **within each family**, using only the saved spin p. No permutation is re-run, and the
 original output files are not overwritten. Each family gets a new file, `<original name>_with_q.csv`, with a column
-`q_BH_posthoc`. Written and committed before the q values were computed.
+`q_BH_posthoc`. Written and committed (aaec28b) before the q values were computed; q values computed and committed in ac1ac7f.
 
 | Family | Source file | Tests |
 |---|---|---|
