@@ -72,3 +72,20 @@ AD vs CN in G (**descriptive only, AD n = 6**): logistic regression without cova
 | Thickness only | 0.855 [0.618, 0.988] |
 | Thickness + PC1 | 0.824 [0.491, 1.000] |
 | Δ AUC | −0.031 [−0.144, 0.038] |
+
+### S6-4 minimum detectable effect (`run_mde.py`; `mde.csv`)
+Computed post hoc at the achieved sample sizes. Settings:
+- Power 0.80, two-sided; α = 0.05, and 0.05/3 for the most stringent Holm step.
+- Group tests: two-sample t (noncentral t), with no covariates.
+- Cognition: partial correlation with 3 covariates.
+
+Results at α = 0.05:
+
+| Test | n | Minimum detectable effect | Observed |
+|---|---|---|---|
+| MCI − CN | 15 vs 156 | d = 0.76 (≈ 1.7 pp; AUC 0.70) | 0.02 |
+| AD − CN | 6 vs 156 | d = 1.17 (≈ 2.6 pp; AUC 0.80) | 1.07 |
+| Cognition, G | 177 | partial r = 0.21 (β ≈ 0.22 per SD) | −0.33 |
+| Cognition, older CN | 156 | partial r = 0.22 (β ≈ 0.13 per SD) | 0.01 |
+
+The minimum detectable effects use the 0.80 power threshold. The observed AD − CN effect (1.07) is just below it. The observed cognition β in G (−0.33) exceeds it, yet its CI includes zero: a few AD participants with very low cognition inflate the HC3 standard error, so the normal, equal-variance assumption behind the calculation does not hold. The notebook places the increment analysis above as S6-5.
