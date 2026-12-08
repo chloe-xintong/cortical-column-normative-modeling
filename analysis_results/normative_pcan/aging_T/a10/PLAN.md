@@ -71,3 +71,12 @@ Presentation update to `FigS_A10_baseline`: put the hemisphere/level legend outs
   - The other two re-run primary tests stay above 0.05: Step-2 DK Fig 3 gradient × Mesulam q 0.051; Step-3 DK PC2 Δ × layer-IV partial ρ q 0.094.
   - Sensitivity family: 4 tests reach q < 0.05 under the higher-resolution test (S2 node and DK depth contrast × Mesulam, q 0.0076 and 0.011; S3 node and DK Fig 3 boundaries-minus-middle × Mesulam, q 0.0076 and 0.011).
   - Prespecified 1,000-rotation results are unchanged: no test has q < 0.05 in either family.
+
+## Amendment 4 — conventional per-atlas BH correction (2026-12-08; post hoc, supplementary)
+
+- **When added:** after the Step-2, Step-3 and Amendment-3 results had been viewed.
+- **Reason:** for comparability with earlier work, which usually corrects within a single atlas (e.g. Paquola et al., 2019, eLife). This is a supplementary correction. It does **not** replace the prespecified `q_BH_64`; the prespecified conclusions still rest on `q_BH_64` with 1,000-rotation p (Amendment 3, point 2).
+- **Families (primary):** each atlas (von Economo omnibus; Mesulam omnibus; layer-IV share = simple and partial Spearman) × each step (Step 2 young baseline; Step 3 ageing) is one family, 6 families in total. A family contains both levels (node, DK) and all outcomes of that step. Sizes: Step 2 — von Economo 6, Mesulam 6, layer IV 12; Step 3 — 10, 10, 20 (sum 64). BH is applied within each family separately.
+- **p used:** as in Amendment 3: tests re-run with 10,000 rotations use the 10,000-rotation p; all others keep their 1,000-rotation p.
+- **Sensitivity (S1–S3):** a separate set with the same definition, atlas × step, kept apart from the primary analysis. Each sensitivity analysis (S1, S2, S3) forms its own families, so 3 atlases × 2 steps × 3 analyses. S2 has one baseline and two ageing outcomes, so its families are smaller. Families are never pooled across S1–S3 or with the primary analysis.
+- **Output:** `amendment4_per_atlas_q.csv`, one row per test: estimate, p used, `q_BH_64` (or `q_BH_sensitivity152`), `q_per_atlas`, family id and family size.
