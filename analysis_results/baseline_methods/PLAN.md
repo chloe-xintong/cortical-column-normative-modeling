@@ -90,3 +90,42 @@ k = 20 is descriptive only.
 3. `FigS_baseline_methods.pdf/png`: points + 95% CI ordered by main ΔR²; equal-dimension versions as open markers side
    by side; colours from the shared plotting module.
 4. `RESULTS.md`: judgement per section 5, item by item, no further interpretation.
+
+## 7. Revision 1 (2026-12-08): same-layer comparisons only. Written and committed before any ridge run
+
+Reason: C2, C3 and C5 compare a node-level column profile with region-level baselines. That mixes representation with
+spatial scale. From now on, comparisons are made only within the same layer. When this revision was written, only the
+feature-building step (`build_subject.py`) had run. No ridge fit, ΔR² or contrast in this directory had been computed.
+The S3-6 result (Not sensitive; f5e869d) is known, so the estimator is the original R6 rule (section 0) and the reused
+values are not refitted.
+
+### 7.1 Added representations
+
+| ID | Representation | Features | Source / construction |
+|---|---|---|---|
+| B6 | Column-derived DK profile | 68 × 21 | existing R6 `R-reg-prof` (column samples averaged within each DK region at each depth; ΔR² already seen in R6) |
+| B7 | DK thickness + column-derived DK profile | 68 × 22 | B1a ‖ B6; standardized per feature after concatenation, inside the fold |
+
+Sections 1–3 apply unchanged (equal-dimension k = 50 main, k = 20 descriptive; B6 and B7 are reduced like the other representations).
+
+### 7.2 Comparison family (replaces section 4; Holm over these six)
+
+| ID | Layer | Comparison |
+|---|---|---|
+| R1 | Region (DK 68) | B6 − B2b (column-derived DK profile vs conventional volumetric DK MD) |
+| R2 | Region (DK 68) | B6 − B1a (column-derived DK profile vs DK thickness) |
+| N1 | Node (ico4 4,687) | O1 − B3a (column profile vs vol2surf projfrac 0.5) |
+| N2 | Node (ico4 4,687) | O1 − B1b (column profile vs node thickness) |
+| I1 | Region, increment | B7 − B1a (thickness + profile vs thickness alone) |
+| I2 | Node, increment | O3 − B1b (thickness + profile vs thickness alone) |
+
+The test, p and Holm are as in section 4. The judgement rules (section 5) apply to R1–I2. The old C1–C6 are withdrawn.
+There are no cross-layer contrasts: no node-level representation is compared with a region-level one.
+
+Descriptive, not in the family, and same-layer only: O1 − B4 (node); B2a − B2b and B5 − B1a (region); B6 − B3b (region).
+B2a, B3b, B4, B5 and O2 are still reported in `baseline_comparison.csv`.
+
+### 7.3 Output changes
+
+`baseline_contrasts.csv` lists R1–I2, then the descriptive contrasts. `FigS_baseline_methods` groups the representations
+into a region panel and a node panel, and orders each panel by main ΔR².
