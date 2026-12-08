@@ -37,3 +37,20 @@ Plan: `EXTENSION_PLAN.md` (4b6f7c9; deviation 4c5bf9b). Exploratory; results onl
 | dk | T1w/T2w myelin | Fig 3 ends − middle | -0.049 | 0.8740 | 0.9481 | 0.208 | 0.3695 | 0.8210 |
 
 Files: `extension_results.csv` (wide), `extension_results_long.csv`, `extension_maps_nodes.csv`, `extension_maps_dk.csv`, `extension_metadata.json`, `FigS_A10_extension_dot.{png,pdf}`, `FigS_A10_extension_scatter.{png,pdf}`.
+
+## Addendum (2026-12-08): aging correspondence with T1w/T2w — exploratory, uncorrected
+
+Added after the plan, without a prior record. Outcomes: the Step 3 aging maps (`aging_node_maps.csv`, `aging_dk_maps.csv`): PC1–3 Δ and node age slopes of the depth contrast (models A and B). Reference: T1w/T2w (same sampling as above). Spearman ρ, two-sided spin p (10,000 rotations, seeds 20261209 + i); thickness-controlled = residual-rank partial on young-CN mean local thickness, as above. Not part of the 60-test BH family; no correction. Script `scripts/run_extension_aging.py`; table `extension_aging_t1wt2w.csv`.
+
+| Level | Outcome | ρ | spin p | ρ (thickness-controlled) | spin p |
+|---|---|---|---|---|---|
+| node | PC1 Δ | -0.036 | 0.7786 | -0.094 | 0.3790 |
+| node | PC2 Δ | -0.016 | 0.9135 | 0.039 | 0.7482 |
+| node | PC3 Δ | -0.130 | 0.2200 | -0.145 | 0.1461 |
+| node | Depth contrast age slope, model A | 0.107 | 0.0963 | 0.055 | 0.3886 |
+| node | Depth contrast age slope, model B | 0.009 | 0.9246 | -0.035 | 0.6495 |
+| dk | PC1 Δ | 0.105 | 0.5861 | -0.009 | 0.9568 |
+| dk | PC2 Δ | 0.234 | 0.3998 | 0.459 | 0.0089 |
+| dk | PC3 Δ | -0.097 | 0.6399 | -0.024 | 0.9010 |
+| dk | Depth contrast age slope, model A | 0.449 | 0.0367 | 0.442 | 0.0177 |
+| dk | Depth contrast age slope, model B | -0.011 | 0.9573 | 0.003 | 0.9900 |
