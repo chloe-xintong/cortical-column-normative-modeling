@@ -1,5 +1,6 @@
 """Exploratory R7-B associations for the five GCC component domains."""
 import hashlib
+import sys
 import json
 from pathlib import Path
 
@@ -16,6 +17,8 @@ FORMULA = "outcome ~ burden_z + age_at_scan + C(SUBJECT_SEX) + coverage_fraction
 
 
 def main():
+    cohort = sys.argv[1] if len(sys.argv) > 1 else "C"   # G: user decision 2026-12-08
+    suffix = "" if cohort == "C" else f"_{cohort}"
     f = pd.read_csv(OUT / "participant_table.csv", dtype={"subject_id": str})
     flow = pd.read_csv(base.FIGURE7_ROOT / "inputs/cohort_flow_coverage95_n313.csv",
                        dtype={"subject_id": str, "PTID_clean": str, "VISITNUM": str})
@@ -36,7 +39,7 @@ def main():
     rows = []
     for domain in DOMAINS:
         col = domain + "_Composite"
-        d = f.loc[f.cohort_C & f[col].notna()].copy()
+        d = f.loc[f[f"cohort_{cohort}"] & f[col].notna()].copy()
         if d[col].nunique() < 3:
             raise RuntimeError(f"Insufficient outcome variation: {domain}")
         d["outcome"] = d[col]
@@ -48,15 +51,15 @@ def main():
             lo, hi = fit.conf_int().loc["burden_z"]
             rows.append({"domain": domain, "model": variant,
                 "source_tests": ";".join(sorted(set(d[domain + "_Composite_source_columns"].dropna().astype(str)))),
-                "n": len(d), "missing_from_C": 217-len(d), "burden_sd": d.burden.std(ddof=0),
+                "n": len(d), "missing_from_cohort": int(f[f"cohort_{cohort}"].sum()) - len(d), "burden_sd": d.burden.std(ddof=0),
                 "outcome_sd": sd, "beta_per_burden_sd": fit.params["burden_z"],
                 "ci_low": lo, "ci_high": hi,
                 "standardized_beta": fit.params["burden_z"] / sd,
                 "standardized_ci_low": lo / sd, "standardized_ci_high": hi / sd})
-    pd.DataFrame(rows).to_csv(OUT / "cognition_domain_results.csv", index=False)
-    (OUT / "cognition_domain_metadata.json").write_text(json.dumps({
+    pd.DataFrame(rows).to_csv(OUT / f"cognition_domain_results{suffix}.csv", index=False)
+    (OUT / f"cognition_domain_metadata{suffix}.json").write_text(json.dumps({
         "source": str(SOURCE), "source_sha256": hashlib.sha256(SOURCE.read_bytes()).hexdigest(),
-        "cohort": "R7-B C, matched QIAL visit", "n_C": 217,
+        "cohort": f"R7-B {cohort}, matched QIAL visit", "n": int(f[f"cohort_{cohort}"].sum()),
         "model": FORMULA, "covariance": "HC3", "interpretation": "exploratory, CI only, no p values",
         "gcc_verified_identical": True}, indent=2))
 
