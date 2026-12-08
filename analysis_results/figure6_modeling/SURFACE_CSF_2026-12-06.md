@@ -57,3 +57,14 @@ without the CSF term; (ii) the R9 depth contrast age slope at node level (models
 with the unadjusted results. Participant bootstrap (2,000, seed 1969) for the whole-cortex means. No normative model is
 refitted. Note: part of the CSF increase is itself a consequence of atrophy, so adjusting for it removes some real
 tissue ageing; the adjusted result is a conservative lower bound.
+
+## Reporting note (2026-12-08, after B3 results were seen)
+
+- B3 correlations: inference uses spin p (and post hoc BH q, `b3_correlations_with_q.csv`); the bootstrap CI is not
+  reported. Reason: the CI pairs the fixed observed CSF slope map with each bootstrap outcome map, whose extra
+  resampling noise attenuates ρ toward 0, so the percentile interval is shifted toward 0 and not centred on the
+  point estimate (e.g. A8 PC1, ρ = −0.181, interval −0.189 to −0.114).
+- B3 quintiles: CIs are kept; their asymmetry around the point value comes from the A8 bootstrap distribution itself
+  (the same asymmetry is present in A9), and this is stated in the figure caption.
+- Display: Fig 5d uses the surface-based CSF quintiles; the FAST-based version moves to S5-8, with the B6 depth-wise
+  ratio (CSF-adjusted / unadjusted slope, bootstrap CI) as an added panel.

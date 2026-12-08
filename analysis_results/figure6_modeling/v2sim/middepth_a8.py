@@ -93,13 +93,23 @@ def summarize():
     from statsmodels.stats.multitest import multipletests
     with np.load(HO / 'point.npz') as z:
         pw, preg, names, po, ps = z['whole'], z['region'], z['region_names'], z['v2_obs'], z['v2_sim']
+    # Addendum 3a: A8 amendment 3 support rule (< 4 distinct usable young -> cell missing), as summarize_a8_bootstrap.py
+    from analysis_results.normative_pcan.aging_T.summarize_a8_bootstrap import support_flags
+    flags = support_flags()
+    meta = task6.load(False)['metadata']
+    labels = (meta['hemisphere'].astype(str) + '_' + meta['dk_label_name'].astype(str)).to_numpy()
     W, R, O, S, fb = [], [], [], [], [0, 0]
     for i in range(N_DRAWS):
         with np.load(HO / f'draw_{i:04d}.npz') as z:
             assert int(z['draw']) == i and np.array_equal(z['region_names'], names)
-            W.append(z['whole']); R.append(z['region']); O.append(z['v2_obs']); S.append(z['v2_sim'])
+            d = z['delta_teq'].astype(float)
+            d[flags[i]] = np.nan
+            W.append(np.nanmean(d, 0))
+            R.append(np.stack([np.nanmean(d[labels == r], 0) for r in names]) if flags[i].any() else z['region'])
+            O.append(z['v2_obs']); S.append(z['v2_sim'])
             fb[0] += int(z['n_sd_fallback'] > 0); fb[1] += int(z['n_delta_fallback'] > 0)
     W, R, O, S = map(np.array, (W, R, O, S))
+    assert np.isfinite(W).all() and np.isfinite(R).all()
     a8 = pd.read_csv(Path(__file__).resolve().parents[2] / 'normative_pcan/aging_T/a8_whole_cortex_trajectory_Teq_point.csv')
     rows = []
     for j in range(3):
@@ -119,7 +129,7 @@ def summarize():
                         for i, r in enumerate(names) for j in range(3)])
     reg.to_csv(HO / 'h_dk68_inference.csv', index=False)
     (HO / 'h_metadata.json').write_text(json.dumps({'record': 'V2_POSTHOC_2026-12-06.md addendum 3 (h)', 'n_draws': N_DRAWS,
-        'seed': f'SeedSequence([{SEED}, draw])', 'depths': '4-16', 'draws_with_sd_fallback': fb[0], 'draws_with_delta_fallback': fb[1],
+        'seed': f'SeedSequence([{SEED}, draw])', 'depths': '4-16', 'draws_with_sd_fallback': fb[0], 'support_rule': 'A8 amendment 3 (addendum 3a)', 'n_node_draw_cells_set_missing': int(flags.sum()), 'draws_with_delta_fallback': fb[1],
         'n_dk_significant_q05_by_pc': reg.groupby('pc').significant_q05.sum().astype(int).tolist()}, indent=1))
     print(pd.DataFrame(rows).round(4).to_string()); print(reg.groupby('pc').significant_q05.sum())
 
