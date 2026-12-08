@@ -10,3 +10,5 @@ nodes), right posterior cingulate (9), right superior parietal (3, at the dorsal
 (4), left lingual (4); none for PC1. PC2 and PC3 are largely reproduced by partial volume (see Fig. 5F). Estimates near
 the medial wall are affected by the excluded nodes (170-node thickness-incomplete set): most negative-CI PC2 nodes lie
 in or next to that set.
+
+Node-level p values are two-sided bootstrap tail p, 2 × min(lower, upper tail count + 1)/(n + 1), from 2,000 stratified A8 bootstrap draws; 6 nodes have fewer usable draws (803–1,999) under the support rule (A8 amendment 3). The smallest attainable p is 2/2,001 ≈ 0.0010 (up to 2/804 ≈ 0.0025 for those 6 nodes); q is BH over 14,061 node × PC tests.
