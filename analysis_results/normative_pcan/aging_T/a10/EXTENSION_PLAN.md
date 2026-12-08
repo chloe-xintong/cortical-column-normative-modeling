@@ -54,3 +54,14 @@ thickness-controlled ρ, spin p, q), `FigS_A10_extension_dot.{png,pdf}` (dot plo
 and DK columns, thickness-controlled next to raw), `FigS_A10_extension_scatter.{png,pdf}` (depth contrast vs the
 reference map with the largest |ρ| at node level: nodes small points, DK open large points), `EXTENSION_RESULTS.md`
 (results only). Script: `scripts/run_extension.py`.
+
+## Deviation (2026-12-08, before any map was related to any outcome)
+
+`neuromaps.transforms.fslr_to_fsaverage` calls Connectome Workbench (`wb_command`), which is not available on the
+cluster and could not be installed. The T1w/T2w map is therefore transformed with the equivalent operation done in
+Python: the neuromaps fsLR→fsaverage registration sphere (`source/tpl-fsLR_space-fsaverage_den-32k_hemi-{L,R}_sphere
+.surf.gii`, the file Step 1 used for Mesulam) and its triangles; each target fsaverage vertex takes the barycentric
+(linear) interpolation of the three fsLR vertices of the sphere triangle that contains it (ray through the sphere
+centre), which is what neuromaps' default `method='linear'` does through `wb_command -metric-resample ... BARYCENTRIC`.
+Vertices with a missing / zero (medial wall) value at any of the three fsLR vertices are set missing. Step 1 used the
+same sphere for Mesulam but with nearest-vertex assignment, because Mesulam is categorical; T1w/T2w is continuous.
