@@ -50,3 +50,25 @@ Results:
 - MCI vs CN AUC is 0.43–0.58 at every scale.
 
 The PC1 threshold burden is therefore weaker for AD than a continuous summary or a coarser-scale threshold. The gap to the region MD control is mainly due to the node-level threshold count, not the PC1 measure.
+
+### Post hoc: does PC1 add to thickness? (`run_cognition_increment.py`; `cognition_increment.csv`)
+**Post hoc, exploratory; requested 2026-12-08.** Predictors:
+- Node thickness burden (B6 control).
+- PC1 mean deviation: the mean of node PC1 Z over the whole cortex.
+
+Both are standardised by the older-CN mean and SD. Models are OLS with age, sex and coverage, HC3. ΔR² is computed from one fixed 10-fold split (seed 20261208); its CI comes from 10,000 bootstrap replicates of the out-of-fold errors, without refitting. Estimates and CI only.
+
+| Sample | Thickness alone β | Partial β thickness | Partial β PC1 | 10-fold CV R², thickness → + PC1 | ΔR² [95% CI] |
+|---|---|---|---|---|---|
+| Older CN (n = 156) | −0.122 [−0.209, −0.034] | −0.123 [−0.211, −0.035] | +0.021 [−0.062, 0.104] | 0.051 → 0.026 | −0.025 [−0.054, −0.002] |
+| G (n = 177) | −0.372 [−0.677, −0.066] | −0.322 [−0.573, −0.071] | −0.191 [−0.434, 0.052] | 0.128 → 0.103 | −0.025 [−0.128, 0.017] |
+
+The CV R² includes age, sex and coverage. Thickness burden is associated with cognition within CN. Adding PC1 mean deviation does not improve out-of-sample prediction; in CN it slightly reduces it.
+
+AD vs CN in G (**descriptive only, AD n = 6**): logistic regression without covariates, leave-one-out probabilities, bootstrap within group without refitting.
+
+| Model | LOO AUC [95% CI] |
+|---|---|
+| Thickness only | 0.855 [0.618, 0.988] |
+| Thickness + PC1 | 0.824 [0.491, 1.000] |
+| Δ AUC | −0.031 [−0.144, 0.038] |
