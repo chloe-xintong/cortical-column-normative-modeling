@@ -24,7 +24,8 @@ sys.path.insert(0, str(HERE.parents[0] / 'validation_pre_nm/task3/scripts'))
 from pre_common import SOURCE, cohort, fit_kernel_set, matrix, streaming_kernel  # noqa: E402
 
 K = 50
-REPS = ['DK', 'Schaefer100', 'Schaefer200', 'Schaefer400', 'ico3', 'ico4', 'ico5', 'fsaverage', 'col-mean', 'col-pts-6']
+REPS = ['DK', 'Schaefer100', 'Schaefer200', 'Schaefer400', 'ico3', 'ico4', 'ico5', 'fsaverage', 'col-mean', 'col-pts-6',
+        'reg-mean']   # reg-mean added post hoc 2026-12-08 (tasks 200-219): DK region profile averaged over depth = R6 R-reg-mean
 
 
 def reduce(k, train, n_comp):
@@ -38,6 +39,12 @@ def reduce(k, train, n_comp):
 
 
 def features(c, rep):
+    if rep == 'reg-mean':
+        reg = np.asarray(np.load(SOURCE / 'DK_log.npy', mmap_mode='r')[c.source_row_index], float).reshape(len(c), 68, 21)
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore', RuntimeWarning)
+            return np.nanmean(reg, axis=2)
     if rep in ('col-mean', 'col-pts-6'):
         col = np.asarray(np.load(SOURCE / 'ico4_log.npy', mmap_mode='r')[c.source_row_index], float).reshape(len(c), -1, 21)
         if rep == 'col-mean':
@@ -74,7 +81,11 @@ if __name__ == '__main__':
         out = HERE / 'check' / f'{rep}_repeat_{repeat:02d}.csv'
         run(rep, repeat, None, out)
         mine = pd.read_csv(out)
-        r6 = pd.read_csv(HERE.parents[0] / f'validation_pre_nm/task3/spatial/log/{rep}/repeat_{repeat:02d}/oof_predictions.csv')
+        if rep == 'reg-mean':
+            r6 = pd.read_csv(HERE.parents[0] / f'validation_pre_nm/task3/representations/log/all_representations/repeat_{repeat:02d}/oof_predictions.csv')
+            r6 = r6[r6.representation.eq('R-reg-mean')]
+        else:
+            r6 = pd.read_csv(HERE.parents[0] / f'validation_pre_nm/task3/spatial/log/{rep}/repeat_{repeat:02d}/oof_predictions.csv')
         m = mine.merge(r6[r6.analysis.isin(['primary', 'thickness_adjusted'])], on=['analysis', 'subject_id'], suffixes=('', '_r6'))
         print(rep, repeat, 'n', len(m), 'max |pred - R6|', float((m.prediction - m.prediction_r6).abs().max()),
               'alpha equal', bool((m.alpha == m.alpha_r6).all()))

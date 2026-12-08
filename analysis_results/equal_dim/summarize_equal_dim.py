@@ -13,8 +13,10 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 AR = HERE.parent
-REPS = ['DK', 'Schaefer100', 'Schaefer200', 'Schaefer400', 'ico3', 'ico4', 'ico5', 'fsaverage', 'col-mean', 'col-pts-6']
-PAIRS = [(r, 'ico4') for r in ['ico3', 'ico5', 'fsaverage', 'DK', 'Schaefer100', 'Schaefer200', 'Schaefer400', 'col-mean', 'col-pts-6']]
+REPS = ['DK', 'Schaefer100', 'Schaefer200', 'Schaefer400', 'ico3', 'ico4', 'ico5', 'fsaverage', 'col-mean', 'col-pts-6',
+        'reg-mean']
+PAIRS = [(r, 'ico4') for r in ['ico3', 'ico5', 'fsaverage', 'DK', 'Schaefer100', 'Schaefer200', 'Schaefer400', 'col-mean', 'col-pts-6',
+                               'reg-mean']] + [('col-mean', 'reg-mean')]   # reg-mean pairs added post hoc 2026-12-08
 
 
 def losses(d):
@@ -27,7 +29,8 @@ def original():
     sp = pd.read_csv(AR / 'validation_pre_nm/task3/summary/spatial/subject_mean_losses.csv')
     sp = sp[sp['transform'].eq('log') & sp.representation.isin(REPS)]
     rp = pd.read_csv(AR / 'validation_pre_nm/task3/summary/representations/subject_mean_losses.csv')
-    rp = rp[rp['transform'].eq('log') & rp.representation.eq('R-col-mean')].assign(representation='col-mean')
+    rp = rp[rp['transform'].eq('log') & rp.representation.isin(['R-col-mean', 'R-reg-mean'])]
+    rp = rp.assign(representation=rp.representation.map({'R-col-mean': 'col-mean', 'R-reg-mean': 'reg-mean'}))
     six = losses(pd.concat([pd.read_csv(AR / f'depth_series/oof_six_depths/repeat_{i:02d}.csv') for i in range(20)])
                  ).assign(representation='col-pts-6')
     return pd.concat([sp, rp, six])[['analysis', 'subject_id', 'representation', 'age', 'se', 'base_se']]
