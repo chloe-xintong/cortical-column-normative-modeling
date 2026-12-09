@@ -1,0 +1,9 @@
+# PC1 one-sided burden follow-up (2026-12-09; post hoc, exploratory)
+
+This analysis was requested after viewing R7-B and `scale_auc.csv`. It does not modify the R7-B primary family and has no new multiple-comparison family or p values.
+
+`scale_auc.csv` uses PC1 only. Its `mean_z` is the mean PC1 Z across units. Its misleadingly named `frac_gt2` is the fraction with **two-sided |Z′| > 2**, where each unit's PC1 Z (at DK and coarser scales, the mean of node Z in the region) is re-standardised using the older-CN OOF mean and SD for that unit. It is not the raw one-sided PC1 Z > 2 burden requested here.
+
+For each of the 217 R7-B participants, compute two one-sided burdens separately: positive PC1 Z > 2 and negative PC1 Z < −2. At node level, divide the number of qualifying nodes by the number with finite PC1 Z. At DK level, average node PC1 Z within each hemisphere-specific DK region, then divide the number of qualifying regions by the number with finite region-mean Z. All 68 regions receive equal weight. Also show CN-restandardised node and DK versions, labelled distinctly, to relate to the existing `scale_auc.csv`; re-standardisation uses the 156 older-CN OOF scores and is not refitted in bootstrap draws. The raw-Z definitions are the primary descriptive follow-up.
+
+Use cohort G (156 older CN, 15 MCI, 6 AD) for AUC and cognition, matching the existing B8 PC-burden comparison. Report AD vs CN and MCI vs CN AUC with percentile 95% CI from 10,000 participant bootstrap draws resampled within diagnosis, seed 20261207. For cognition, fit Global Cognition Composite on burden standardised by the older-CN SD, age, sex and valid coverage, using OLS with HC3 95% CI; report β per one older-CN SD of burden. Also report the same cognition fit in cohort C (n = 217) as a labelled sensitivity to the original R7-B P2 cohort. No p values or directional claims.
