@@ -10,8 +10,8 @@ PAL = {
 }
 VON_ECONOMO = ('agranular', 'frontal', 'parietal', 'polar', 'granular')
 MESULAM = ('idiotypic', 'unimodal', 'heteromodal', 'paralimbic')
-CMAP_DIVERGING = 'RdBu_r'
-CMAP_SEQUENTIAL = 'magma_r'
+CMAP_DIVERGING = mpl.colors.LinearSegmentedColormap.from_list('okabe_div', ['#0072B2', '#FFFFFF', '#D55E00'], N=257)
+CMAP_SEQUENTIAL = 'cividis'
 
 MM = 1 / 25.4
 JOURNAL = 'nature'  # Switch to 'elsevier' when the target journal is fixed.

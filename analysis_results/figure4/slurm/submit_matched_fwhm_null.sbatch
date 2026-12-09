@@ -2,7 +2,7 @@
 #SBATCH --job-name=F4FWHMNull
 #SBATCH --partition=normal
 #SBATCH --cpus-per-task=2
-#SBATCH --mem=24G
+#SBATCH --mem=6G
 #SBATCH --time=04:00:00
 #SBATCH --output=/mnt/newStor/paros/paros_WORK/xintong/code/cortical_trajectory_analysis/logs/figure4/%x_%A_%a.out
 #SBATCH --error=/mnt/newStor/paros/paros_WORK/xintong/code/cortical_trajectory_analysis/logs/figure4/%x_%A_%a.err

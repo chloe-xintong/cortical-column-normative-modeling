@@ -71,7 +71,7 @@ def main():
         "Final roster": fig7 / "final_analysis_roster.csv",
         "Cohort flow": fig7 / "cohort_flow_coverage95_n313.csv",
         "Spatial edges": base.REPO / (
-            "analysis_results/figure6/确定扰动因素/distance/"
+            "analysis_results/figure6/\u786e\u5b9a\u6270\u52a8\u56e0\u7d20/distance/"
             "column_age_prediction_Figure5_CN196/age_prediction/features/ico4_weight_graph_edges.npz"
         ),
         "Fig 3 statistics": feature.parents[2] / (

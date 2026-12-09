@@ -39,7 +39,7 @@ All panels use the registration-QC-passed cohort with the unified subject-level 
 
 
 SETUP = r"""from pathlib import Path
-import os, json
+import os, json, sys
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -51,6 +51,7 @@ plt.rcParams.update({'figure.dpi': 120., 'savefig.dpi': 120.})
 
 REPO_ROOT = next(p for p in (Path.cwd(), *Path.cwd().parents)
                  if (p / 'analysis_results/figure3/computation/run_all_figure3.py').is_file())
+sys.path.insert(0, str(REPO_ROOT))
 submission = json.loads((REPO_ROOT / 'analysis_results/figure3/computation/submission_20261108.json').read_text())
 OUTPUT = Path(os.environ.get('FIGURE3_OUTPUT_DIR', submission['output_dir']))
 TABLES, QC, FIGURES = OUTPUT / 'tables', OUTPUT / 'qc', OUTPUT / 'figures'
@@ -132,9 +133,9 @@ display(extreme_qc[['region_name', 'extreme_level', 'group_mean_thickness', 'cov
 
 B_MD = r"""## B · Main profile-shape components
 
-Each valid 21-depth profile is centered by its own depth mean; PCA then uses equal total weight per subject. The loading curve shows only PC1 and PC2. The separate explained-variance chart retains PC1–PC5.
+Each valid 21-depth profile is centered by its own depth mean; PCA then uses equal total weight per subject. The loading curve shows PC1 flipped so positive means outer greater than inner, together with the original PC2 and a fixed overall-level reference. The separate explained-variance chart retains PC1–PC5.
 
-The cortical maps focus on PC1 and PC2. Each PC has its own zero-centered symmetric color range so that both spatial patterns remain visible; the four hemisphere/view panels within a PC share one range, and that same PC-specific range is reused in D. Therefore color intensity must not be compared between PC1 and PC2 as an absolute amplitude measure."""
+The cortical maps show the overall level and two shape gradients, each centered on its own cortical mean. All rows use the same RdBu_r palette and zero-centered symmetric colorbars. The four views within a row share one range; ranges differ between rows, so color intensity is not an absolute amplitude comparison."""
 
 
 B_CODE = r"""loadings = pd.read_csv(TABLES / 'figure3B_pca_loadings.csv')
@@ -145,15 +146,18 @@ assert tracking['loading_source'] == 'Original frozen PCA loadings'
 assert np.allclose(loadings.normalized_depth, np.linspace(0, 1, 21))
 
 display(Markdown('### PC1 and PC2 loading curves'))
-display(Image(filename=str(FIGURES / 'Figure3B_01_PC1_PC2_loadings.png'), width=760))
+from analysis_results.figure3.computation.render_figure3b_notebook import render
+PRESENTATION_FIGURES = REPO_ROOT / 'analysis_results/figure3/notebooks/figures'
+render(OUTPUT, Path('/home/apps/freesurfer/subjects/fsaverage'), PRESENTATION_FIGURES)
+display(Image(filename=str(PRESENTATION_FIGURES / 'Figure3B_01_PC1_PC2_loadings.png'), width=760))
 display(Markdown('### Explained variance'))
 display(Image(filename=str(FIGURES / 'Figure3B_02_explained_variance.png'), width=760))
 display(variance.loc[variance.component.between(1, 5),
                      ['component', 'explained_variance_ratio', 'cumulative_explained_variance']])
-display(Markdown('### PC1 and PC2 cortical score maps'))
-display(Image(filename=str(FIGURES / 'Figure3B_03_PC1_PC2_group_score_maps.png'), width=900))
-display(Markdown('**Caption.** ' +
-                 (FIGURES / 'Figure3B_PC1_PC2_group_score_maps_caption.txt').read_text()))"""
+display(Markdown('### Overall level, PC1 and PC2 cortical score maps'))
+display(Image(filename=str(PRESENTATION_FIGURES / 'Figure3B_03_overall_PC1_PC2_group_score_maps.png'), width=900))
+display(Markdown('**Caption.** Spatial PCA of between-column variation in the original (non-log) MD depth profiles from the frozen 313-subject Figure 3 cohort. Overall level is each vertex’s depth-averaged MD, averaged across subjects and centered on its whole-cortex mean. PC1 and PC2 are projections of within-column-centered profiles onto the frozen loadings, averaged across the same subjects, then centered on each score map’s cortical mean. PC1 loadings and scores are both multiplied by −1 for display: positive means higher MD toward the outer (pial) than inner (white) cortex; PC2 retains its frozen orientation. Gray denotes medial wall or invalid vertices. All three rows use RdBu_r with separate symmetric, zero-centered ranges in ×10⁻³ mm²/s.'))
+display(Markdown('The overall level and both shape gradients show bilateral sulcal–gyral patterns, with prominent values near the central sulcus, lateral fissure and calcarine sulcus. Overall MD is relatively high near the posterior bank of the central sulcus, medial occipital cortex and cingulate cortex; this pattern is consistent with, but does not establish, a partial-volume contribution.'))"""
 
 
 C_MD = r"""## C · Thickness association
@@ -264,6 +268,50 @@ display(Markdown(
     f'(95% CI **[{pc2_sd.ci95_lower:.3f}, {pc2_sd.ci95_upper:.3f}]**). '
     f'The group-mean PC2 map correlation is **{pc2_group.group_map_spatial_correlation:.3f}** '
     f'with adjusted/raw spatial SD **{pc2_group.adjusted_to_raw_group_map_sd_ratio:.3f}**.'
+))
+
+display(Markdown('### Whole cortex: MD–thickness spatial correlation and spatial SD, before vs after adjustment'))
+from scipy.stats import t as student_t
+DERIVED = REPO_ROOT / 'analysis_results/summary_notebook/derived'
+sg = pd.read_csv(DERIVED / 'figure3D_whole_cortex_spatial_metrics_group.csv')
+ss = pd.read_csv(DERIVED / 'figure3D_subject_whole_cortex_spatial_metrics.csv', dtype={'subject_id': str})
+assert ss.subject_id.nunique() == N
+BLUE = '#4B74B2'
+fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.8))
+ax = axes[0]
+for version, label, ls in [('raw', 'Before adjustment', '-'), ('adjusted', 'After adjustment', '--')]:
+    g = sg[(sg.metric == 'r_thickness') & (sg.version == version)].sort_values('depth_index')
+    ax.plot(g.normalized_depth, g['mean'], color=BLUE, ls=ls, marker='o', mfc='white' if version == 'adjusted' else BLUE,
+            markevery=4, ms=4, label=label)
+    ax.fill_between(g.normalized_depth, g.ci95_lower, g.ci95_upper, color=BLUE, alpha=.15, lw=0)
+ax.axhline(0, color='0.5', lw=.8)
+ax.set(ylabel='Spatial r (MD vs thickness)')
+ax.legend(frameon=False)
+ax = axes[1]
+w = ss.pivot_table(index=['subject_id', 'depth_index'], columns='version', values='spatial_sd').reset_index()
+w['pct'] = 100 * (w.adjusted / w.raw - 1)
+g = w.groupby('depth_index').pct.agg(['mean', 'std', 'count']).reset_index()
+half = student_t.ppf(.975, g['count'] - 1) * g['std'] / np.sqrt(g['count'])
+x = g.depth_index / 20
+ax.plot(x, g['mean'], color=BLUE, marker='o', markevery=4, ms=4)
+ax.fill_between(x, g['mean'] - half, g['mean'] + half, color=BLUE, alpha=.15, lw=0)
+ax.axhline(0, color='0.5', lw=.8)
+ax.set(ylabel='Change in spatial SD (%)')
+for ax in axes:
+    ax.set(xlim=(0, 1), xlabel='Normalized depth (0 = pial, 1 = white)')
+    ax.spines[['top', 'right']].set_visible(False)
+fig.tight_layout()
+plt.show()
+r_raw = sg[(sg.metric == 'r_thickness') & (sg.version == 'raw')].set_index('depth_index')['mean']
+r_adj = sg[(sg.metric == 'r_thickness') & (sg.version == 'adjusted')].set_index('depth_index')['mean']
+d_min = g.set_index('depth_index')['mean'].idxmin()
+display(Markdown(
+    f'Left: at each depth, the across-vertex Pearson correlation between MD and thickness within each subject '
+    f'(mean across {N} subjects, 95% t CI). Before adjustment it is strongest at depth {r_raw.idxmin() / 20:.2f} '
+    f'(r = **{r_raw.min():.3f}**: thicker cortex, lower MD, as expected from partial volume) and near 0 at both ends; '
+    f'after adjustment it is within **±{r_adj.abs().max():.3f}** at every depth. '
+    f'Right: within-subject spatial SD of MD across vertices decreases by at most **{-g["mean"].min():.1f}%** '
+    f'(depth {d_min / 20:.2f}), consistent with r² ≈ {r_raw.min() ** 2:.3f} and the maximum thickness partial R² in C.'
 ))"""
 
 
@@ -290,6 +338,29 @@ assert len(stability) == 100
 display(stability[['loading_correlation', 'group_surface_map_correlation']]
         .describe(percentiles=[.025, .5, .975]))
 display(Image(filename=str(FIGURES / 'Figure3S_pc1_stability.png'), width=760))"""
+
+
+E_MD = r"""## E · Depth representation (main figure, last panel)
+
+Increment in explained variance (ΔR² over covariates) for depth representations of increasing dimensionality, without (left) and with (right) adjustment for local thickness. Points, ΔR²; error bars, 95% CI (subject-level bootstrap, 10,000 draws). Brackets, paired comparisons (exact two-sided subject-bootstrap *p*, same test as the ico3/ico5/fsaverage vs ico4 contrasts). PCA-3, first three principal components of the depth profile estimated within training folds; 6 points, six evenly spaced depths. CN, N = 193; 20 × 5-fold nested CV. Descriptive; not part of the preregistered family."""
+
+
+DEPTH_SERIES_CODE = r"""DEPTH_FIG = REPO_ROOT / 'analysis_results/depth_series/figures'
+depth_paired = pd.read_csv(DEPTH_FIG / 'depth_series_paired.csv')
+"""
+
+
+E_CODE = DEPTH_SERIES_CODE + r"""display(Image(filename=str(DEPTH_FIG / 'Fig4_depth_representation.png'), width=520))
+display(depth_paired.loc[depth_paired.comparison.ne(''), ['version', 'comparison', 'diff', 'diff_ci_low', 'diff_ci_high', 'p']].round(4))"""
+
+
+SUPP_DEPTH_MD = r"""### Supplementary · Full depth series (FigS4)
+
+Same as E, adding PCA-1 and PCA-2 (gray). Gray points do not reach the prespecified cumulative-variance threshold and are descriptive only."""
+
+
+SUPP_DEPTH_CODE = DEPTH_SERIES_CODE + r"""display(Image(filename=str(DEPTH_FIG / 'FigS4_depth_series.png'), width=760))
+display(depth_paired[['version', 'representation', 'delta_r2', 'ci_low', 'ci_high']].round(4))"""
 
 
 SUMMARY_MD = r"""## Result summary"""
@@ -330,7 +401,9 @@ def build(path: Path):
         new_markdown_cell(C_MD), new_code_cell(C_CODE),
         new_markdown_cell(CURVATURE_MD), new_code_cell(CURVATURE_CODE),
         new_markdown_cell(D_MD), new_code_cell(D_CODE),
+        new_markdown_cell(E_MD), new_code_cell(E_CODE),
         new_markdown_cell(SUPP_MD), new_code_cell(SUPP_CODE),
+        new_markdown_cell(SUPP_DEPTH_MD), new_code_cell(SUPP_DEPTH_CODE),
         new_markdown_cell(SUMMARY_MD), new_code_cell(SUMMARY_CODE),
     ]
     notebook = new_notebook(cells=cells, metadata=old.metadata)
