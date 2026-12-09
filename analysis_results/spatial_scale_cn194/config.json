@@ -1,0 +1,95 @@
+{
+  "version": "unified_spatial_scale_cn194_20261203",
+  "status": "CN194 rerun after source-image QC exclusions; CN196 results already seen",
+  "n_subjects": 194,
+  "scales": [
+    "DK",
+    "Schaefer100",
+    "Schaefer200",
+    "Schaefer400",
+    "ico3",
+    "ico4",
+    "ico5",
+    "fsaverage"
+  ],
+  "depth_indices": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20
+  ],
+  "transforms": [
+    "log",
+    "raw"
+  ],
+  "primary_transform": "log",
+  "analyses": [
+    "primary",
+    "thickness_adjusted"
+  ],
+  "covariates": [
+    "intercept",
+    "sex",
+    "protocol_P2_vs_other",
+    "coverage_fraction"
+  ],
+  "thickness_adjusted_adds": "global_mean_thickness",
+  "imputation": "training mean; all-missing training features become zero",
+  "standardization": "training residual feature mean and population SD; SD<1e-12 replaced by 1",
+  "covariate_handling": "unpenalized; training-only residualization of X and y",
+  "ridge_alpha": {
+    "log10_min": -6,
+    "log10_max": 8,
+    "count": 29
+  },
+  "inner_selection": "pooled validation MSE",
+  "repeats": 20,
+  "outer_folds": 5,
+  "inner_folds": 5,
+  "outer_seed": "20261202 + repeat",
+  "inner_seed": "20261202 + 101*repeat + outer_fold + 1",
+  "metric": "delta_R2 = mean(baseline_squared_error - model_squared_error) / population_age_variance",
+  "bootstrap": {
+    "unit": "subject",
+    "repetitions": 10000,
+    "seed": 20261202,
+    "repeat_aggregation": "mean losses per subject, not mean predictions"
+  },
+  "reference": "ico4",
+  "equivalence": {
+    "contrast": "ico5 - ico4",
+    "metric": "delta_R2_difference",
+    "lower": -0.01,
+    "upper": 0.01,
+    "method": "TOST via percentile bootstrap boundary-tail probabilities with plus-one correction; max of lower/upper p; 90% CI additionally reported",
+    "user_confirmed": true
+  },
+  "multiplicity": "one fixed Holm family of 32: 2 transforms x 2 covariate analyses x (7 two-sided contrasts versus ico4 + 1 equivalence test); 95% pointwise CI; equivalence requires both 90% CI within margins and Holm p<0.05",
+  "atlas": "official CBIG Schaefer2018 fsaverage 7Networks order; region mean uses valid vertices intersected with common DK cortex mask, no interpolation",
+  "interpretation": "Schaefer/DK are parcel pooled 21-depth profiles; ico/full are sampled column profiles, hence scale and pooling both vary",
+  "optional_diagnostics": "ico4 only, one factor at a time: raw; repeat0 only; intercept-only; old alpha grid; old fixed split. Additional log/raw x depth-band descriptive check, no CSF causal claim",
+  "legacy": "CN194 supersedes CN196 unified spatial-scale results for manuscript use; original outputs retained",
+  "exclusions": {
+    "D0271": "source_image_structural_abnormality",
+    "D0285": "source_image_structural_abnormality"
+  },
+  "fold_policy": "Filter excluded subjects from every original CN196 outer and inner split; retain all remaining IDs and fold assignments; refit all preprocessing, alpha selection, models, baselines",
+  "source_analysis": "analysis_results/spatial_scale_unified"
+}
