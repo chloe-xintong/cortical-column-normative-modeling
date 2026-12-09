@@ -12,6 +12,13 @@ subject, patch, and depth, the feature is the mean MD over finite, valid columns
 in that fixed patch. Invalid columns are excluded in place rather than shifted;
 zero valid coverage produces `NaN` for fold-local imputation.
 
+When citing patch size, identify the surface: the approximately 2.8 mm patch
+radius is measured on full-resolution `fsaverage` white; approximately 3.9 mm
+on the sphere is a different metric. The Figure 6 model's 5 mm Gaussian pooling
+bandwidth uses `fsaverage4` white-surface graph distances. Both white-surface
+quantities use physical millimetres, but patch radius and Gaussian bandwidth
+describe different spatial supports.
+
 Run after the primary Figure 5 LSQR `ico4_md` result exists:
 
 ```bash

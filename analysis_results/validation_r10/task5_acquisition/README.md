@@ -1,0 +1,8 @@
+# R10 task 5.0: DWI acquisition parameters (from BIDS json sidecars)
+
+Table: `acquisition_by_protocol.csv` (all 254 participants of the protocol inventory: cohort C + 37 young CN).
+
+- All protocols: GE RX28.0_R04 (UHP 3T), 2D, multiband 2, no in-plane parallel factor recorded, AcquisitionMatrix "164 328" (AcquisitionMatrixPE 328), PercentPhaseFOV 200, PercentSampling 100, SliceThickness 1 mm, SpacingBetweenSlices 1 mm (no gap). Stored NIfTI 164 x 328 x 122 at 1 x 1 x 1 mm.
+- ReconMatrixPE is reported as 512, which does not match the stored 328 PE lines; the json alone cannot settle whether the 1 mm grid is native or reconstructed with zero filling. The stored in-plane matrix equals the recorded acquisition matrix, which points to native 1 mm sampling in-plane; the GE raw header (DICOM private tags) is needed to confirm.
+- P1 vs P2 are not different acquisitions. Raw EchoSpacing is 233 µs in both and the scanner software is identical. The only difference is the dcm2niix version: P1 = v1.0.20240202 (136/136), P2 = v1.0.20230411 (87) and v1.0.20210317 (29). The derived fields differ: P1 EffectiveEchoSpacing 0.233 ms, TotalReadoutTime 0.1191 s (= 0.233 ms × 511, i.e. based on ReconMatrixPE 512); P2 0.149 ms, 0.0762 s (0.149 × 511 = 0.233 × 327). These readout times were passed to dwifslpreproc. P3/P4 (266 µs raw echo spacing) are genuinely different.
+- Implication (to be checked, not a conclusion): the "protocol" covariate of A3 largely encodes converter version, i.e. the readout time given to topup/eddy. Because topup and eddy use the same readout time consistently, the displacement correction may be nearly invariant to its scale; the observed small P1/P2 differences could also reflect acquisition date.

@@ -1,0 +1,130 @@
+version: PRE_NM_2026_12_03
+registration_commit: f96fcaf
+instruction_file: docs/pre_normative_validations_instructions.md
+seed: 20261202
+cohort:
+  imaging_manifest: analysis_results/validation_pre_nm/task1/cohort_imaging_194.csv
+  demographics_table: analysis_results/validation_pre_nm/task1/demographics.csv
+  eligible_sex_codes:
+  - 1
+  - 2
+  invalid_sex_handling: missing; exclude only from analyses requiring sex; never encode
+    9 numerically
+  pending_subject: D0343
+  expected_imaging_n: 194
+  expected_current_sex_complete_n: 193
+  source_image_exclusions:
+  - D0271
+  - D0285
+  note: update confirmed sex_code in demographics_table and rerun; no code change
+    required
+  visit_matching: retain original Figure5 QIAL visit-match rule and approved LOW exceptions;
+    imaging194 / sex-complete193 while D0343 pending
+model:
+  estimator: ridge
+  md_primary: natural_log_before_pooling
+  md_sensitivity: raw_MD
+  primary_unpenalized_covariates:
+  - intercept
+  - sex
+  - coverage_fraction
+  protocol_in_primary: false
+  protocol_sensitivity_only: true
+  thickness_sensitivity: add_global_mean_thickness_as_unpenalized_covariate
+  preprocessing_order:
+  - training_mean_imputation
+  - training_covariate_residualization
+  - training_feature_standardization
+  - optional_training_orthonormal_depth_PCA
+  imputation: training arithmetic mean per feature; all-missing training feature filled
+    with zero, matching Step1 round2
+  feature_scale: training population SD; SD below 1.0e-12 replaced by one
+  pca: shared depth basis, equal training subject/node weight; no post-PC scaling
+cv:
+  outer_folds: 5
+  repeats: 20
+  inner_folds: 5
+  stratification: age_quantile_bins
+  age_bins: start at 5; reduce only if a bin has fewer than 5 subjects
+  outer_seed: 20261202 + repeat
+  inner_seed: 20261202 + 101 * repeat + outer_fold + 1
+  all_representations_share_splits: true
+  note: new age-stratified folds; do not reuse prior unstratified CN194 splits
+alpha:
+  initial_log10_min: -3
+  initial_log10_max: 3
+  initial_count: 13
+  selection: pooled_inner_validation_MSE
+  expansion: one order of magnitude at selected endpoint, at most two rounds; inner-validation
+    only
+  maximum_expansions: 2
+  expansion_step_log10: 1
+  preserve_grid_spacing_log10: 0.5
+metrics:
+  primary: OOF_delta_R2_relative_to_same_covariate_only_model
+  secondary:
+  - MAE_years
+  - Pearson_r
+inference:
+  bootstrap_repetitions: 10000
+  bootstrap_seed: 20261202
+  unit: subject
+  repeat_aggregation: mean_squared_loss_per_subject_over_20_repeats; not mean_predictions
+  confidence_interval: percentile_95
+  p_value: (1 + count(bootstrap_difference <= margin)) / 10001
+  superiority_margin: 0
+  noninferiority_margin: -0.01
+  pca_variance_gate: 0.95
+  ineligible_pca_holm_input: 1
+  task3_1_holm_family_size: 38
+  task3_2_holm_family_size_as_instructions: 32
+  task3_2_membership_status: 'restored_original_32: log/raw x primary/global-thickness
+    x (7 differences vs ico4 including DK/Schaefer100/200/400, ico3, ico5, full-fsaverage
+    + ico5 equivalence)'
+  equivalence_margin:
+  - -0.01
+  - 0.01
+  equivalence_rule: 90_percent_CI_strictly_inside_margins
+  exploratory_full_minus_mean_and_pca3_minus_mean: paired_CI_only_no_family
+  task3_1_p_method: original Step1 one-sided percentile tail (1+count(draw<=margin))/10001
+  task3_2_holm_family_size: 32
+  task3_2_difference_test: two-sided centered bootstrap absolute-error tails; original
+    spatial_scale_unified implementation
+  full_fsaverage_TOST: new descriptive analysis outside Holm32; report two one-sided
+    percentile boundary tails, max p and 90% CI; no adjusted significance claim
+stop_gates:
+  stop1: required_before_task2_or_task3
+  stop2: required_before_task4_or_task5
+  stop3: required_before_task6_to_task10
+  stop4: final_report
+task10: cancelled_by_user_no_available_repeated_scans
+addback_sensitivity:
+  include:
+  - D0271
+  - D0285
+  imaging_n: 196
+  sex_complete_n_pending_D0343: 195
+  scope:
+  - task3.1 key comparisons (run all original representations for completeness)
+  - R9 whole-cortex models A and B
+  interpretation: sensitivity only; source-image exclusions remain in all primary
+    analyses
+task2:
+  sample_seed: 20261202
+  p2_cn_n: 5
+  age_tercile_allocation:
+  - 2
+  - 1
+  - 2
+  new_readout_seconds: 0.119063
+  reference_n: 194
+  reference_SD: sample SD (ddof=1) across 194 subjects at each ico4 node/depth, then
+    median across nodes at each depth
+  ratio: median absolute paired nodewise new-old MD change / median nodewise between-subject
+    SD for that depth
+  negligibility_ratio_strict_upper: 0.05
+  negligibility_nodewise_pearson_min: 0.99
+  sampler: original bbregister transform, Option3 ico4 column coordinates, order=1,
+    same original DWI reference grid
+  failure_rule: all 21 depths in all 5 subjects must meet both thresholds; do not
+    automatically reprocess all P2

@@ -315,6 +315,25 @@ def main() -> None:
     auc_group.to_csv(
         args.output_dir / "figure4B_local_excess_auc_group_summary.csv", index=False
     )
+    nearest_rows = []
+    rng = np.random.default_rng(BOOTSTRAP_SEED)
+    for fwhm, table in final_subject.loc[
+        final_subject.distance_bin_index.eq(0)
+    ].groupby("psf_fwhm_mm", observed=True):
+        values = table.real_minus_null_local_excess.to_numpy(dtype=float)
+        ci_low, ci_high = bootstrap_median_ci(values, rng)
+        nearest_rows.append({
+            "psf_fwhm_mm": fwhm, "distance_bin": table.distance_bin.iloc[0],
+            "n_subjects": len(values), "gain_median": float(np.median(values)),
+            "gain_q25": float(np.quantile(values, .25)),
+            "gain_q75": float(np.quantile(values, .75)),
+            "gain_bootstrap_ci_low": ci_low, "gain_bootstrap_ci_high": ci_high,
+            "bootstrap_replicates": BOOTSTRAP_REPLICATES,
+            "bootstrap_seed": BOOTSTRAP_SEED,
+        })
+    pd.DataFrame(nearest_rows).to_csv(
+        args.output_dir / "figure4B_nearest_bin_gain_summary.csv", index=False
+    )
 
     # Sensitivity of plateau adjustment to prespecified far-distance windows.
     far_windows = {
@@ -429,7 +448,8 @@ def main() -> None:
     colors = plt.get_cmap("cividis")(np.linspace(.15, .85, final.psf_fwhm_mm.nunique()))
     color_by_fwhm = dict(zip(sorted(final.psf_fwhm_mm.unique()), colors))
     line_styles = ("-", "--", "-.", ":")
-    style_by_fwhm = dict(zip(sorted(final.psf_fwhm_mm.unique()), line_styles))
+    style_by_fwhm = {fwhm: line_styles[i % len(line_styles)]
+                     for i, fwhm in enumerate(sorted(final.psf_fwhm_mm.unique()))}
     fig, (top, bottom) = plt.subplots(
         2, 1, figsize=(FIGURE_WIDTH_IN, 5.4), sharex=True,
         gridspec_kw={"height_ratios": [2, 1], "hspace": .12},

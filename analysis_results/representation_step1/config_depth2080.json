@@ -1,0 +1,126 @@
+{
+  "confirmed_date": "2026-12-02",
+  "outcome": "age_at_scan",
+  "population": "Figure 5 frozen CN196 in features/subject_order.csv order",
+  "primary_covariates": [
+    "intercept",
+    "sex",
+    "protocol_P2_vs_other",
+    "coverage_fraction"
+  ],
+  "thickness_primary": "neither covariate nor feature",
+  "mandatory_sensitivity": "add global_mean_thickness as an unpenalized covariate",
+  "protocol_rule": "retain all 196; P3/P4 grouped with P1",
+  "md_transform": "log before regional or depth pooling",
+  "preprocessing": [
+    "training_mean_imputation",
+    "training_covariate_residualization",
+    "training_feature_standardization",
+    "training_orthogonal_depth_PCA_if_applicable"
+  ],
+  "pca_basis": "shared across all training subjects and nodes, equal subject/node weights",
+  "pca_k": [
+    1,
+    2,
+    3,
+    4,
+    13
+  ],
+  "post_pca_standardization": false,
+  "pca_variance_gate": 0.95,
+  "gate_rule": "all inner and outer training folds must pass for confirmatory comparison; otherwise descriptive only",
+  "ridge_alpha": {
+    "log10_min": -6,
+    "log10_max": 8,
+    "count": 29
+  },
+  "inner_selection": "pooled inner-validation MSE",
+  "outer_folds": 5,
+  "inner_folds": 5,
+  "repeats": 20,
+  "outer_seed": "20261202 + repeat",
+  "inner_seed": "20261202 + 101 * repeat + outer_fold + 1",
+  "primary_metric": "OOF age delta_R2 relative to unpenalized covariate-only baseline",
+  "secondary_metrics": [
+    "OOF age MAE",
+    "OOF R2",
+    "20-repeat SD (stability only)",
+    "effective degrees of freedom"
+  ],
+  "bootstrap": {
+    "unit": "subject",
+    "repetitions": 10000,
+    "seed": 20261202,
+    "repeat_aggregation": "mean subject losses, not mean predictions"
+  },
+  "multiplicity": "one fixed Holm family of 38: per analysis 15 superiority (8 versus regional mean, 7 versus regional profile) and 4 PCA noninferiority; includes thickness sensitivity; ineligible tests get p=1",
+  "stop_after": "primary Ridge analysis and mandatory thickness sensitivity",
+  "deferred_sensitivities": [
+    "PLS or elastic net",
+    "MD without log"
+  ],
+  "cognition": "excluded from this step",
+  "analysis_version": "depth20to80_contrast_2026-12-02",
+  "status": "candidate_pending_confirmation",
+  "noninferiority": {
+    "metric": "delta_R2(PCA) - delta_R2(full)",
+    "margin": -0.01
+  },
+  "superiority_references": [
+    "R-reg-mean",
+    "R-reg-prof"
+  ],
+  "prior_results_seen": true,
+  "repeat_splits": "identical to narrow-grid analysis; compare split files exactly",
+  "raw_output_directory": "outputs/ridge_depth2080",
+  "summary_directory": "outputs/summary_depth2080",
+  "depth_indices": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+  ],
+  "depth_direction": "pial_to_white; 0% pial and 100% white",
+  "n_depths": 13,
+  "contrast": {
+    "name": "R-contrast",
+    "space": "ico4 columns",
+    "features": 4687,
+    "outer_indices": [
+      4,
+      5,
+      6,
+      7
+    ],
+    "inner_indices": [
+      13,
+      14,
+      15,
+      16
+    ],
+    "formula": "mean(log MD[4:8]) - mean(log MD[13:17]); before covariate residualization and standardization",
+    "missing_data": "all four depths required per block; otherwise missing, then fold-local mean imputation"
+  },
+  "supersedes_for_current_comparison": "21-depth results remain historical; all 10 representations recomputed from original indices 4..16",
+  "feature_dimensions": {
+    "R-reg-mean": 68,
+    "R-reg-prof": 884,
+    "R-col-mean": 4687,
+    "R-col-full": 60931,
+    "R-col-pca-1": 4687,
+    "R-col-pca-2": 9374,
+    "R-col-pca-3": 14061,
+    "R-col-pca-4": 18748,
+    "R-col-pca-full": 60931,
+    "R-contrast": 4687
+  }
+}

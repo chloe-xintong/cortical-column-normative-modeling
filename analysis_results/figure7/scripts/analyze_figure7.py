@@ -44,6 +44,12 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--burden", type=Path, required=True)
     p.add_argument("--output-dir", type=Path, required=True)
+    # Cohort checks are configurable for re-scored inputs (R7); defaults are the frozen cohort.
+    p.add_argument("--cohort-column", default=None,
+                   help="keep only rows where this boolean column is true (default: no filter)")
+    p.add_argument("--expected-n", type=int, default=111)
+    p.add_argument("--normal-role", default="fold1_heldout_cn",
+                   help="required model_role of every Normal participant")
     return p.parse_args()
 
 
@@ -148,9 +154,11 @@ def main() -> None:
     a = parse_args()
     a.output_dir.mkdir(parents=True, exist_ok=True)
     data = pd.read_csv(a.burden, dtype={"subject_id": str})
-    if len(data) != 111 or data.subject_id.nunique() != 111:
-        raise RuntimeError("Figure 7 burden table is not the frozen N=111 cohort")
-    if set(data.loc[data.diagnosis_at_scan.eq("Normal"), "model_role"]) != {"fold1_heldout_cn"}:
+    if a.cohort_column:
+        data = data.loc[data[a.cohort_column].astype(bool)].reset_index(drop=True)
+    if len(data) != a.expected_n or data.subject_id.nunique() != a.expected_n:
+        raise RuntimeError(f"Figure 7 burden table is not the expected N={a.expected_n} cohort")
+    if set(data.loc[data.diagnosis_at_scan.eq("Normal"), "model_role"]) != {a.normal_role}:
         raise RuntimeError("Normal analysis group contains non-held-out participants")
 
     group_rows = fit_group(data, "total_deviation_burden", "primary")

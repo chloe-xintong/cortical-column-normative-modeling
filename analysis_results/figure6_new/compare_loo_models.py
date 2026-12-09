@@ -125,7 +125,11 @@ def fit_warped_z(
     sex_test: float,
     thickness_test: float,
     name: str,
-) -> tuple[float, float, float, bool]:
+    *,
+    return_nll: bool = False,
+    age_train: np.ndarray | None = None,
+    age_test: float | None = None,
+) -> tuple[float, float, float, bool] | tuple[float, float]:
     thickness_mean = float(thickness_train.mean())
     thickness_scale = float(thickness_train.std(ddof=0))
     response_mean = float(y_train.mean())
@@ -141,6 +145,13 @@ def fit_warped_z(
         sex_test,
         (thickness_test - thickness_mean) / thickness_scale,
     ]])
+    if age_train is not None:
+        age_mean = float(age_train.mean())
+        age_scale = float(age_train.std(ddof=0))
+        if age_test is None or not np.isfinite(age_scale) or age_scale <= 0:
+            raise ValueError("Invalid age covariate in warped fit")
+        x_train = np.column_stack([x_train, (age_train - age_mean) / age_scale])
+        x_test = np.column_stack([x_test, [(age_test - age_mean) / age_scale]])
     response_train = (y_train - response_mean) / response_scale
     response_test = np.asarray([(y_test - response_mean) / response_scale])
     be_train = xr.DataArray(
@@ -172,8 +183,16 @@ def fit_warped_z(
     gamma = np.asarray(model.gamma, dtype=float)
     if not np.isfinite(z) or not np.isfinite(gamma).all() or not np.isfinite(model.nlZ):
         raise RuntimeError("Nonfinite warped-model result")
-    if float(model.warp.df(response_test, gamma)[0]) <= 0:
+    jacobian = float(model.warp.df(response_test, gamma)[0])
+    if not np.isfinite(jacobian) or jacobian <= 0:
         raise RuntimeError("Invalid WarpSinhArcsinh Jacobian")
+    if return_nll:
+        _, variance = model.ys_s2(x_test, np.zeros((1, 1), dtype=int))
+        variance = float(np.asarray(variance).item())
+        if not np.isfinite(variance) or variance <= 0:
+            raise RuntimeError("Invalid warped-model predictive variance")
+        nll = 0.5 * (z**2 + np.log(2 * np.pi * variance))
+        return z, float(nll + np.log(response_scale) - np.log(jacobian))
     return z, float(gamma[0]), float(gamma[1]), bool(caught)
 
 

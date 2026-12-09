@@ -64,3 +64,33 @@ far_reference_mm: [20, 30]
 anchor_set_id: official_fsaverage5_fixed
 pair_table_id: ico5_within_DK_K15_seed0
 parameter_selection_uses_real_D_curve: false
+
+# ---------------------------------------------------------------------------
+# Matched-FWHM amendment (written 2026-12-03, BEFORE AFNI estimates for the
+# 30-subject sample were aggregated and BEFORE any null at FWHM != 0 was run on
+# the formal ico5 K15 325-subject pipeline). See
+# config/matched_fwhm_preregistration.md for the full text.
+matched_fwhm_amendment:
+  smoothness_sample: audits/psf_basis/empirical_fwhm_selected_subjects.csv  # 30 subjects, seed 20261125
+  smoothness_tool: "AFNI 3dFWHMx -acf (effective FWHM of mixed Gaussian+exponential ACF)"
+  primary_noise_map: tensor_fit_residual_all_volumes
+  secondary_noise_map: b0_difference_over_sqrt2
+  primary_mask: rasterized_o3_cortical_ribbon_within_brain
+  matched_fwhm_mm: median_primary_effective_fwhm_rounded_0.01
+  sensitivity_fwhm_mm: [0.0, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0]
+  realizations_per_subject: 100
+  subjects: 325
+  primary_endpoint: >-
+    nearest-bin (0,2] mm subject-level real_minus_null_local_excess;
+    across-subject median with 10,000-replicate percentile bootstrap 95% CI
+    (seed 20261020)
+  decision_rule: >-
+    Under the matched-FWHM null, if the 95% CI lower bound of the 0-2 mm
+    excess similarity is > 0, the original conclusion is retained; otherwise
+    the conclusion is rewritten as "local similarity is consistent with the
+    degree explainable by acquisition smoothing".
+  tipping_point: >-
+    smallest FWHM at which the 0-2 mm CI lower bound is <= 0, located by linear
+    interpolation of the CI lower bound between adjacent grid FWHMs; reported
+    as "> 6 mm" if never reached on the grid.
+  secondary_endpoint: 0-10 mm local-excess AUC (same bootstrap), reported, not decisive.

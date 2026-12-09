@@ -21,6 +21,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.special import ndtri, stdtr
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -28,7 +29,10 @@ FEATURE_ROOT = Path(
     "/mnt/newStor/paros/paros_WORK/xintong/results/"
     "figure5_age_prediction/outputs/features"
 )
-FIGURE6_ROOT = REPO / "analysis_results/figure6/ico4_warped_m2_186"
+FIGURE6_ROOT = Path(
+    "/mnt/newStor/paros/paros_WORK/xintong/result/"
+    "cortical_trajectory_analysis/analysis_results/figure6/ico4_warped_m2_186"
+)
 FIGURE7_ROOT = Path(
     "/mnt/newStor/paros/paros_WORK/xintong/result/"
     "cortical_trajectory_analysis/analysis_results/figure7"
@@ -58,6 +62,7 @@ PREDICTOR_COUNT = 3  # intercept, sex-code-2 indicator, local thickness
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--z-method", choices=("legacy", "predictive"), default="predictive")
     parser.add_argument("--mode", choices=("smoke", "full"), default="smoke")
     parser.add_argument("--smoke-nodes", type=int, default=4)
     parser.add_argument("--node-list", type=Path)
@@ -332,11 +337,17 @@ def extract_target_node(
     return result[:, 0] if is_thickness else result
 
 
+def predictive_z(statistic, df):
+    """Map signed Student t values without subtracting a CDF from one."""
+    return -np.sign(statistic) * ndtri(stdtr(df, -np.abs(statistic)))
+
+
 def fit_position(
     y: np.ndarray,
     sex_indicator: np.ndarray,
     thickness: np.ndarray,
     minimum_training_n: int,
+    z_method: str = "predictive",
 ) -> dict[str, object] | None:
     valid = np.isfinite(y) & np.isfinite(thickness) & np.isfinite(sex_indicator)
     indices = np.flatnonzero(valid)
@@ -364,6 +375,8 @@ def fit_position(
         deleted_sd = np.sqrt(deleted_sse / loo_df)
         deleted_prediction_error = residual / one_minus_h
         loo_z = deleted_prediction_error / deleted_sd
+        if z_method == "predictive":
+            loo_z = predictive_z(loo_z * np.sqrt(one_minus_h), loo_df)
     loo_ok = (
         (loo_df > 0)
         & np.isfinite(one_minus_h)
@@ -378,6 +391,7 @@ def fit_position(
     full_loo[indices[loo_ok]] = loo_z[loo_ok]
     return {
         "beta": beta,
+        "xtx_inverse": xtx_inverse,
         "residual_sd": residual_sd,
         "n_train": len(indices),
         "rank": PREDICTOR_COUNT,
@@ -393,6 +407,7 @@ def explicit_loo_check(
     sex_indicator: np.ndarray,
     thickness: np.ndarray,
     analytic_loo_z: np.ndarray,
+    z_method: str = "predictive",
 ) -> float:
     errors: list[float] = []
     for left_out in np.flatnonzero(np.isfinite(analytic_loo_z))[:5]:
@@ -411,6 +426,9 @@ def explicit_loo_check(
         sd = float(np.sqrt(np.sum(residual ** 2) / (train.sum() - PREDICTOR_COUNT)))
         test_x = np.array([1.0, sex_indicator[left_out], thickness[left_out]])
         explicit = float((y[left_out] - test_x @ beta) / sd)
+        if z_method == "predictive":
+            leverage = test_x @ np.linalg.solve(design.T @ design, test_x)
+            explicit = predictive_z(explicit / np.sqrt(1 + leverage), len(design) - rank)
         errors.append(abs(explicit - analytic_loo_z[left_out]))
     return max(errors, default=np.nan)
 
@@ -523,7 +541,7 @@ def main() -> None:
             band = next(name for name, values in DEPTH_BANDS.items() if depth in values)
             fitted = fit_position(
                 reference_y[:, depth], reference_sex, reference_t,
-                args.minimum_training_n,
+                args.minimum_training_n, args.z_method,
             )
             if fitted is None:
                 continue
@@ -546,7 +564,7 @@ def main() -> None:
             loo_counts[band]["gt2"] += loo_positive | loo_negative
             if len(explicit_errors) < 20:
                 error = explicit_loo_check(
-                    reference_y[:, depth], reference_sex, reference_t, loo_z
+                    reference_y[:, depth], reference_sex, reference_t, loo_z, args.z_method
                 )
                 if np.isfinite(error):
                     explicit_errors.append(error)
@@ -561,6 +579,13 @@ def main() -> None:
                 target_y[target_valid, depth]
                 - target_design[target_valid] @ beta
             ) / float(fitted["residual_sd"])
+            if args.z_method == "predictive":
+                x = target_design[target_valid]
+                leverage = np.einsum("ij,jk,ik->i", x, fitted["xtx_inverse"], x)
+                z[target_valid] = predictive_z(
+                    z[target_valid] / np.sqrt(1 + leverage),
+                    fitted["n_train"] - fitted["rank"],
+                )
             z_map[:, position] = z.astype(np.float32)
             target_counts[band]["valid"] += np.isfinite(z)
             target_counts[band]["gt2"] += np.isfinite(z) & (

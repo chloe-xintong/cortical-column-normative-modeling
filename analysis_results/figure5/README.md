@@ -1,5 +1,7 @@
 # Figure 5 age prediction
 
+> **已被取代 / Superseded for manuscript reporting (2026-12-02).** 本目录旧年龄预测数字保留作历史记录。论文统一改用 `analysis_results/spatial_scale_unified/` 的 log-MD、20 次重复、协变量调整 ΔR² 及原始 MD 敏感性分析；新流程完成并验证前，不将旧数字当作新结果。
+
 This directory contains a standalone, reproducible pipeline for building fixed
 regional/ico3/ico4/ico5 features from cleaned full-fsaverage Option 3 profiles
 and evaluating them with shared nested cross-validation folds.

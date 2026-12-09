@@ -1,0 +1,17 @@
+# Unified spatial-scale age prediction
+
+> CN196 results are superseded for manuscript use by the CN194 rerun in `../spatial_scale_cn194/`, excluding D0271 and D0285. CN194 jobs must complete and validate before replacement numbers are reported.
+
+This replaces the legacy Figure5 age-prediction numbers for manuscript use. Historical files remain intact and are marked superseded. New numerical conclusions are released only after all jobs finish and validation passes.
+
+The frozen configuration is `config.json`. The eight representations are DK, Schaefer 100/200/400, ico3/4/5, and full fsaverage. All use full 0–100% 21-depth profiles, CN196, the existing representation-analysis covariates and training-only preprocessing, identical 20-repeat nested splits, and the expanded 29-point Ridge grid. Primary MD is natural log before pooling; original MD is the sensitivity. Both primary and thickness-adjusted analyses run.
+
+Official Schaefer surface annotations are downloaded from the ThomasYeoLab/CBIG repository, `stable_projects/brain_parcellation/Schaefer2018_LocalGlobal/Parcellations/FreeSurfer5.3/fsaverage/label/*Schaefer2018_*Parcels_7Networks_order.annot`. Hemisphere vertex order and parcel count are checked; SHA256 hashes are recorded. Parcels intersect the existing cortical analysis mask, and valid columns are averaged per depth. This compares spatial pooling as well as node density.
+
+All contrasts are candidate minus ico4. A subject-paired bootstrap resamples mean losses across repeats (not averaged predictions), with 10,000 shared draws. Seven two-sided comparisons and one ico5−ico4 equivalence test per transform × covariate analysis form one fixed Holm family of 32. The user fixed equivalence margins at ±0.01 ΔR² before inspecting the new results. Equivalence requires the 90% CI inside the margins and Holm-corrected TOST p<0.05. 95% CIs are also reported; neither CI is a simultaneous interval. “Platform after ico4” is contingent on passing this criterion and applies to the tested ico4-to-ico5 step.
+
+The optional ico4 diagnostics change one setting at a time: raw MD, only repeat 0, intercept-only covariates, old alpha grid, or the old fixed outer/inner splits. Split count and split strategy are documented separately. Additional descriptive log/raw fits use pial (0–15%), middle (20–80%), and white (85–100%) bands. Boundary localization does not establish CSF contamination causally. Two additional one-factor diagnostics isolate the old median imputation and mean-fold inner MAE selection. Effects are conditional on the other settings and need not add.
+
+The full-resolution design is processed in chunks; each feature receives exactly the existing fold-local transform before its Gram contribution is added. Numerical tests compare streaming kernels to the existing implementation, check held-out data cannot alter training kernels, compare dual Ridge to a primal SVD solution, and verify nested partitions. Final validation reproduces existing log DK and ico4 OOF predictions and checks pairing across all scales/transforms.
+
+Run `scripts/test_unified.py` first, then submit `slurm/prepare.sbatch`; run `slurm/models.sbatch` and `slurm/diagnostics.sbatch` with `afterok` on preparation, and `slurm/summarize.sbatch` with `afterok` on both model arrays. Submitted IDs are recorded in `outputs/submission.json`. Expected outputs are `RESULTS.md`, `outputs/summary/representation_metrics.csv`, `paired_delta_r2_vs_ico4.csv`, and diagnostic tables. These files are absent until the corresponding computation is complete.
